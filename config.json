@@ -1,0 +1,205 @@
+{
+  "displayName": "Metrofacts",
+  "state": {
+    "fips": "42",
+    "abbr": "PA",
+    "name": "Pennsylvania"
+  },
+  "region": {
+    "label": "Pittsburgh region",
+    "countyFips": [
+      "42003",
+      "42005",
+      "42007",
+      "42019",
+      "42125",
+      "42129"
+    ]
+  },
+  "centers": {
+    "places": [
+      { "id": "pittsburgh", "label": "Pittsburgh", "lat": 40.4406, "lon": -79.9959 },
+      { "id": "philadelphia", "label": "Philadelphia", "lat": 39.9526, "lon": -75.1652 },
+      { "id": "harrisburg", "label": "Harrisburg", "lat": 40.2732, "lon": -76.8867 }
+    ],
+    "distances": [10, 20, 30, 40, 50],
+    "miles": 40
+  },
+  "boundaries": {
+    "tigerYear": 2024
+  },
+  "dollarYear": 2024,
+  "plugins": {
+    "census-acs": {
+      "vintages": [
+        2014,
+        2019,
+        2024
+      ]
+    },
+    "census-permits": {
+      "region": {
+        "folder": "Northeast Region",
+        "prefix": "ne"
+      },
+      "years": [
+        2010,
+        2024
+      ]
+    }
+  },
+  "groups": [
+    {
+      "label": "Schools",
+      "signals": [
+        "pct_grade_level",
+        "pct_high_school_proficient",
+        "student_growth",
+        "graduation_rate",
+        "college_going",
+        "took_ap",
+        "took_college_credit",
+        "teacher_pay",
+        "teacher_experience",
+        "teacher_turnover",
+        "enrollment"
+      ]
+    },
+    {
+      "label": "Homes and costs",
+      "signals": [
+        "median_home_value",
+        "monthly_cost",
+        "property_tax_bill",
+        "homeownership",
+        "homes_added_2010s",
+        "new_homes_rate",
+        "new_home_investment",
+        "new_house_cost"
+      ]
+    },
+    {
+      "label": "People",
+      "signals": [
+        "median_household_income",
+        "income_per_return",
+        "pct_bachelors_plus",
+        "pct_under_6",
+        "population"
+      ]
+    },
+    {
+      "label": "Nearby",
+      "signals": [
+        "jobs_nearby",
+        "supermarkets_nearby",
+        "libraries_nearby"
+      ]
+    }
+  ],
+  "notIncluded": [
+    "SAT scores",
+    "crime",
+    "parks, restaurants and other amenities"
+  ],
+  "presets": [
+    {
+      "id": "score-plus",
+      "label": "Score Plus",
+      "description": "Districts whose test scores are already in the upper half of Pennsylvania, in both grades 3 to 8 and high school, ranked by strong scores and a lower estimated monthly cost: a mortgage on the typical home plus property tax. It shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
+      "darkerMeans": "better scores for a lower monthly cost",
+      "query": {
+        "weights": [
+          {
+            "signal": "pct_grade_level",
+            "measure": "level",
+            "weight": 0.25
+          },
+          {
+            "signal": "pct_high_school_proficient",
+            "measure": "level",
+            "weight": 0.25
+          },
+          {
+            "signal": "monthly_cost",
+            "measure": "level",
+            "weight": -0.5
+          }
+        ],
+        "filters": {
+          "upperHalf": [
+            "pct_grade_level",
+            "pct_high_school_proficient"
+          ]
+        },
+        "ignoreUncertain": true
+      }
+    },
+    {
+      "id": "scores-to-value",
+      "label": "School scores to home value",
+      "description": "Districts ranked only by their test scores and home values. Half the score is test scores, in grades 3 to 8 and high school, and half is how low home values are. There's no minimum for test scores, so very cheap homes can lift a district whose scores are low. Test scores also reflect family income, so they don't show how well a school teaches.",
+      "darkerMeans": "better scores for lower home values",
+      "hideMarkers": true,
+      "query": {
+        "weights": [
+          {
+            "signal": "pct_grade_level",
+            "measure": "level",
+            "weight": 0.25
+          },
+          {
+            "signal": "pct_high_school_proficient",
+            "measure": "level",
+            "weight": 0.25
+          },
+          {
+            "signal": "median_home_value",
+            "measure": "level",
+            "weight": -0.5
+          }
+        ],
+        "filters": {},
+        "ignoreUncertain": true
+      }
+    },
+    {
+      "id": "could-be-next",
+      "label": "Could be next",
+      "description": "Districts that aren't in the upper half of Pennsylvania for both grades 3 to 8 and high school yet, where homes cost less than in the middle district of the area you're searching, and more were built in the 2010s than in the state's middle district. Changing the area can change which districts qualify. They're ordered only by how much was built, which comes from a survey, so a district near the cutoff could belong on either side of it. Building more homes is only a loose hint that schools may improve, and it's often wrong for a single district, so treat these as long shots to look into, not a forecast.",
+      "darkerMeans": "more homes added in the 2010s",
+      "hideMarkers": true,
+      "query": {
+        "weights": [
+          {
+            "signal": "homes_added_2010s",
+            "measure": "level",
+            "weight": 1
+          }
+        ],
+        "filters": {
+          "upperHalf": [
+            "homes_added_2010s"
+          ],
+          "lowerHalf": [
+            "median_home_value"
+          ],
+          "notAllUpperHalf": [
+            "pct_grade_level",
+            "pct_high_school_proficient"
+          ]
+        },
+        "ignoreUncertain": true
+      }
+    }
+  ],
+  "markers": [
+    {
+      "id": "growing",
+      "label": "Growing",
+      "description": "Among the fifth of Pennsylvania districts that added the most homes for their size in the 2010s. It's only a loose hint that schools may improve, not a forecast for any one place, and it isn't part of the score.",
+      "signal": "homes_added_2010s",
+      "topShare": 0.2
+    }
+  ]
+}

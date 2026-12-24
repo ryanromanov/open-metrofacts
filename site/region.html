@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en" data-area="region">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Loading…</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <aside id="panel">
+      <header>
+        <h1 id="title"></h1>
+      </header>
+      <section id="about"></section>
+      <div id="controls"></div>
+      <section id="detail" aria-live="polite" hidden></section>
+      <section id="results"></section>
+      <footer id="sources"></footer>
+    </aside>
+    <main>
+      <div id="map" role="region" aria-label="Map of school districts"></div>
+      <div id="legend"></div>
+      <div id="tooltip" hidden></div>
+    </main>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

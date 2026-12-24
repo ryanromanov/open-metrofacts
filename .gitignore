@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.DS_Store
+.env*
+# Downloaded and generated data is rebuilt by the pipeline; never commit it.
+data/

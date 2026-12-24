@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { shownName } from "../pipeline/plugins/epa-construction-permits/names.ts";
 import { housingProjects, isHousing, parseLine, tidyName, type Facility, type Permit } from "../pipeline/plugins/epa-construction-permits/projects.ts";
 
 test("reads quoted lines with commas, quotes and empty fields", () => {
@@ -24,6 +25,7 @@ test("never shows one household's house or a builder's customer", () => {
 test("tidies names", () => {
   assert.equal(tidyName(" SILVER OAKS PLAN OF LOTS (RENEWAL)"), "Silver Oaks Plan of Lots");
   assert.equal(tidyName("ASPEN ESTATES II"), "Aspen Estates II");
+  assert.equal(tidyName("14TH STREET APTS"), "14th Street Apts");
 });
 
 test("keeps recent permits that weren't closed, and counts a renewed project once", () => {
@@ -37,4 +39,20 @@ test("keeps recent permits that weren't closed, and counts a renewed project onc
     facility("6", "OAK ESTATES", 41.5), facility("7", "YEW ESTATES"), facility("8", "YEW ESTATES"),
   ], 5);
   assert.deepEqual(found.map((p) => [p.name, p.date, p.lat]), [["Oak Estates", "2024-01-01", 40.5], ["Oak Estates", "2025-02-01", 41.5], ["Fir Estates", "2026-01-01", 40.5]]);
+});
+
+test("a name that might be a person's becomes a plain label", () => {
+  for (const [name, label] of [["Doe Subdivision", "Private subdivision"], ["Doe Farms 7 Lot Subdivision", "Private subdivision"], ["Doe & Roe Apartments", "Private apartments"], ["Doe Manor Townhomes", "Private townhomes"],
+    ["Doe Estates", "Private housing project"], ["White Farm Subdivision", "Private subdivision"], ["Doe Elm Street Subdivision", "Private subdivision"], ["Doe-Oak Estates", "Private housing project"]]) {
+    assert.equal(shownName(name!), label, name);
+  }
+  for (const name of ["Cedar Hill Estates", "Green Hills Estates", "Proposed Multi-Family Residential Community", "Mount Vernon Plan of Lots", "Smith Road Subdivision", "Planned Residential Development"]) assert.equal(shownName(name), name);
+});
+
+test("house numbers go unless several homes share the address", () => {
+  assert.equal(shownName("1515 Elm Road Subdivision"), "Elm Road Subdivision");
+  assert.equal(shownName("17 Second St & 37 Oak Rd Subdivision"), "Second St & Oak Rd Subdivision");
+  assert.equal(shownName("201 N. 14th Street Residential Development"), "N. 14th Street Residential Development");
+  assert.equal(shownName("Residential Development at 6650 Elm Street"), "Residential Development at Elm Street");
+  for (const name of ["2509 Mill Road Townhomes", "401 & 433 Washington St Apts", "Oak Lane 5 Lot Residential Project"]) assert.equal(shownName(name), name);
 });

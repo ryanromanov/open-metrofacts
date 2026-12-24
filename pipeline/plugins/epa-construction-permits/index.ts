@@ -71,7 +71,7 @@ export default {
     layer: {
       id: "housing_projects",
       label: "Likely housing projects",
-      description: "Projects from the last five years whose names suggest new homes. They come from permits that larger building sites need before moving earth. We go by name alone, so many housing projects are missing and a few dots may be something else. A permit doesn't say how many homes are planned, or that they were or will be built. Dots aren't part of any score.",
+      description: "Projects from the last five years whose names suggest new homes. They come from permits that larger building sites need before moving earth. We go by name alone, so many housing projects are missing and a few dots may be something else. If a name might belong to a private person, a plain label such as \"Private subdivision\" replaces it, and house numbers are left out when the place might be one family's home. A permit doesn't say how many homes are planned, or that they were or will be built. Dots aren't part of any score.",
       dateLabel: "Permit first issued",
     },
     collect: async (ctx: PluginContext): Promise<MapPoint[]> => {

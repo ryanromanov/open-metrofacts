@@ -1,5 +1,6 @@
 /** Picks likely housing projects out of construction stormwater permits, by project name. */
 import type { MapPoint } from "../../../shared/types.ts";
+import { shownName } from "./names.ts";
 
 /** One line of comma-separated text with optional quotes. */
 export function parseLine(line: string): string[] {
@@ -44,7 +45,8 @@ const SMALL = new Set(["AT", "OF", "THE", "AND", "IN", "ON", "FOR", "TO", "BY"])
 /** The files are in capitals. */
 export function tidyName(name: string): string {
   return name.trim().replace(/\s+/g, " ").replace(/\s*\(?\bRENEWAL\b\)?\s*$/i, "").replace(/[\s,-]+$/, "").toUpperCase()
-    .replace(/[A-Z][A-Z']*/g, (w, at: number) => (KEEP_UPPER.has(w) ? w : at > 0 && SMALL.has(w) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase()));
+    .replace(/[A-Z][A-Z']*/g, (w, at: number) => (KEEP_UPPER.has(w) ? w : at > 0 && SMALL.has(w) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase()))
+    .replace(/\d(St|Nd|Rd|Th)\b/g, (n) => n.toLowerCase());
 }
 
 export interface Permit { id: string; version: number; status: string; /** YYYY-MM-DD */ issued: string }
@@ -72,5 +74,6 @@ export function housingProjects(permits: Permit[], facilities: Facility[], years
     const same = kept.get(p.name) ?? [];
     if (!same.some((s) => Math.abs(s.lat - p.lat) < 0.02 && Math.abs(s.lon - p.lon) < 0.02)) kept.set(p.name, [...same, p]);
   }
-  return [...kept.values()].flat().filter((p) => p.date >= from).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  // Names are swapped last, so two projects that end up with the same plain label both stay.
+  return [...kept.values()].flat().filter((p) => p.date >= from).map((p) => ({ ...p, name: shownName(p.name) })).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }

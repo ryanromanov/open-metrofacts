@@ -25,5 +25,5 @@ The street map comes from [OpenFreeMap](https://openfreemap.org/), with data fro
 ## Good to know
 - Published margins of error are at 90% confidence.
 - State test files for 2016 and 2021-2024 leave out many high school students, so those years aren't used. No state tests were given in 2020.
-- Likely housing projects are picked from permits by name alone, so many are missing. The pipeline leaves out names that look like one household's home, and never keeps permit holders' names.
+- Likely housing projects are picked from permits by name alone, so many are missing. The pipeline leaves out projects that look like one household's home, replaces names that might be a private person's with a plain label, drops house numbers unless the project is clearly shared housing, and never keeps permit holders' names.
 - The state also publishes files that name individual teachers. The pipeline doesn't use them.

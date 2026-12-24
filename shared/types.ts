@@ -149,8 +149,10 @@ export interface Query {
 export interface Preset {
   id: string;
   label: string;
+  /** A sentence or two shown under the view's name. The description says the rest. */
+  summary: string;
   description: string;
-  /** Completes "Darker means ..." in the map legend. */
+  /** What the strong end of the map's colors means, for the legend. */
   darkerMeans: string;
   /** Leave the markers off the map, list and controls in this view. */
   hideMarkers?: boolean;

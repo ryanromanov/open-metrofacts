@@ -26,10 +26,13 @@ pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/*.json  ->  site/
 Sources that share a publisher's file format can share code in a folder beside `plugins/`, such as `pipeline/pennsylvania/`.
 
 ## Outside services
-The page loads its street map from OpenFreeMap (no key). If that fails, districts still draw on a plain background.
+The page loads its street map from OpenFreeMap (no key). If that fails, districts still draw on a plain background. The font, Lato, is served with the site.
+
+## The look
+The map fills the screen and panels float over it; on narrow screens everything stacks. Every color is set once in `site/src/style.css`, for light and dark, and `main.ts` reads the map's colors from there, including the street map's. A preset's `summary` shows under its name, and its `description` is under "How this works". The large numbers for a chosen district are whatever the presets score or filter by, and the number beside each district in the list is the one with the most weight in that view.
 
 ## Two ways to choose an area
-The same data, scores and code (`site/src/main.ts`), on two separate pages. Each links to the other in its footer.
+The same data, scores and code (`site/src/main.ts`), on two separate pages. Each links to the other at the top.
 - **By region** (`region.html`): the fixed counties in `config.json` → `region`, or the whole state. `filters.regionOnly` in a query, `inRegion` on a district.
 - **Around a place** (`index.html`, the main page): a distance from a center.
 

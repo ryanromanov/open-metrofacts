@@ -1,6 +1,9 @@
-import { Map as MapView, NavigationControl, setWorkerUrl, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import { Map as MapView, NavigationControl, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "@fontsource/lato/300.css";
+import "@fontsource/lato/400.css";
+import "@fontsource/lato/700.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, pastNotYet, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
@@ -11,19 +14,13 @@ import { changeText, day, list, NOTES, plural, rewards, title, value } from "./f
 
 setWorkerUrl(workerUrl);
 
-// The basemap is light in both themes, so map colors don't change with the theme.
-const RAMP = ["#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"];
-const LINE = "#ffffff";
-const INK = "#191919";
-const MARK = "#c2410c";
-const STRIPE = "#5b6b7f";
-const DOT = "#a21caf";
-const LIST_LENGTH = 25;
+/** Rows in the list before "Show all". */
+const LIST_LENGTH = 8;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 interface Props {
-  className?: string; textContent?: string; href?: string; type?: string; placeholder?: string; checked?: boolean;
+  className?: string; textContent?: string; href?: string; type?: string; placeholder?: string; checked?: boolean; open?: boolean;
   onclick?: () => void; onchange?: () => void; oninput?: () => void;
 }
 
@@ -39,19 +36,51 @@ async function json<T>(name: string): Promise<T> {
   return res.json() as Promise<T>;
 }
 
+/** A color from style.css, worked out for the current light or dark theme. */
+const probe = el("i");
+probe.hidden = true;
+document.body.append(probe);
+function css(name: string): string {
+  probe.style.color = `var(--${name})`;
+  return getComputedStyle(probe).color;
+}
+
 /** Keyless street map for orientation. The page still works without it. */
 async function basemap(): Promise<StyleSpecification> {
   try {
     const res = await fetch("https://tiles.openfreemap.org/styles/positron", { signal: AbortSignal.timeout(5000) });
     if (res.ok) return (await res.json()) as StyleSpecification;
   } catch { /* fall through to a plain background */ }
-  return { version: 8, sources: {}, layers: [{ id: "background", type: "background", paint: { "background-color": "#f5f5f4" } }] };
+  return { version: 8, sources: {}, layers: [{ id: "background", type: "background" }] };
+}
+
+const AREAS: Record<string, string> = { park: "park", landcover_wood: "park", water: "water", waterway: "water", building: "road-edge", "aeroway-area": "road-edge" };
+
+/** The street map in the site's own colors. Layers it doesn't know get a plain land, road or label color. */
+function recolor(base: StyleSpecification): StyleSpecification {
+  const style = structuredClone(base);
+  for (const l of style.layers) {
+    if (l.type === "background") l.paint = { ...l.paint, "background-color": css("land") };
+    if (l.type === "fill") {
+      const color = css(AREAS[l.id] ?? "land");
+      l.paint = { ...l.paint, "fill-color": color, "fill-outline-color": color };
+    }
+    if (l.type === "line") {
+      const edge = /casing|railway|aeroway/.test(l.id);
+      const color = AREAS[l.id] ?? (/boundary/.test(l.id) ? "muted" : /motorway/.test(l.id) ? (edge ? "highway-edge" : "highway") : edge ? "road-edge" : "road");
+      l.paint = { ...l.paint, "line-color": css(color) };
+    }
+    if (l.type === "symbol" && !/shield/.test(l.id)) {
+      l.paint = { ...l.paint, "text-color": css(/city|town/.test(l.id) ? "ink" : "muted"), "text-halo-color": css("surface"), "text-halo-width": 1.6, "text-halo-blur": 0, "text-opacity": 1 };
+    }
+  }
+  return style;
 }
 
 /** Diagonal stripes on a clear background, drawn so the tile repeats without a seam. */
 function stripes(size = 16): ImageData {
   const ctx = Object.assign(document.createElement("canvas"), { width: size, height: size }).getContext("2d")!;
-  ctx.strokeStyle = STRIPE;
+  ctx.strokeStyle = css("muted");
   ctx.lineWidth = 3;
   for (const shift of [-size, 0, size]) {
     ctx.beginPath();
@@ -69,7 +98,7 @@ async function loadDots(layers: PointLayerDef[]): Promise<{ layer: PointLayerDef
 }
 
 async function start() {
-  const [manifest, districts, shapes, style] = await Promise.all([
+  const [manifest, districts, shapes, streets] = await Promise.all([
     json<Manifest>("manifest.json"),
     json<District[]>("districts.json"),
     json<GeoJSON.FeatureCollection>("districts.geojson"),
@@ -108,18 +137,22 @@ async function start() {
   let colorBy = "score";
   let selected: string | null = null;
   let results: Result[] = [];
+  let showAll = false;
+  /** The numbers shown large for a chosen district: everything the views score or filter by. */
+  const facts = [...new Set(manifest.presets.flatMap((p) => [...p.query.weights.map((w) => w.signal), ...halfFilters(p.query)]))].map((id) => signals.get(id)!);
+  /** The number beside each district in the list: what counts most in this view. */
+  const lead = () => signals.get(preset.query.weights.reduce((a, b) => (Math.abs(b.weight) > Math.abs(a.weight) ? b : a)).signal)!;
   /** What "the lower half" is measured against, for the area on screen. */
   let area = areaValues(districts, query);
 
   document.title = manifest.displayName;
-  $("title").textContent = manifest.displayName;
+  $("logo").textContent = manifest.displayName;
+  const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(manifest.regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
+  $("nav").append(other(), el("a", { href: "#sources", textContent: "About the data" }));
   const notes = () => el("div", { className: "notes" }, el("p", { textContent: NOTES.mean }), el("p", { textContent: NOTES.median }));
   $("sources").append(
-    el("p", {}, method === "center"
-      ? el("a", { href: "./region.html", textContent: `See the ${manifest.regionLabel} instead` })
-      : el("a", { href: "./", textContent: `Search around a city instead` })),
+    el("div", { className: "sources" }, ...manifest.sources.map((s) => el("p", {}, el("a", { href: s.url, textContent: s.name }), `, ${s.publisher}. ${s.notice ?? ""}`))),
     notes(),
-    ...manifest.sources.map((s) => el("p", {}, "Data: ", el("a", { href: s.url, textContent: s.name }), `, ${s.publisher}. ${s.notice ?? ""}`)),
     el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${manifest.built}.` }),
     el("p", {}, `${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" })),
   );
@@ -142,50 +175,66 @@ async function start() {
   /** The chosen area, to follow "No district". */
   const inWords = () => (method === "center" && miles !== null ? `within ${miles} miles of ${center.label}` : method === "region" && regionOnly ? `in the ${manifest.regionLabel}` : `in ${manifest.state}`);
   const ring = () => (method === "region" || miles === null ? [] : circle(center, miles));
-  const where = (d: District) => `${d.county} County${d.id === center.id ? ", your center" : method === "center" ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} from ${center.label}` : ""}`;
+  /** The same for a list row, where there is less room. */
+  const nearby = (d: District) => `${d.county} County${method === "center" && d.id !== center.id ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} away` : ""}`;
+  const where = (d: District) => `${d.county} County${d.id === center.id ? ", your center" : method === "center" ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} from ${short(center.label)}` : ""}`;
   /** Whether part of the circle is outside every district, and so in another state. */
   const crossesBorder = () => ring().some((p) => !shapes.features.some((f) => contains(f, p)));
   let cut = crossesBorder();
   const view = () => bounds(ring().length ? ring() : shapes.features.filter((f) => inArea(byId.get(String(f.properties?.id))!, query)).flatMap(points));
-  /** The circle, and a dot at its center. */
+  /** Everything outside the circle, the circle, and a dot at its center. */
   const around = (): GeoJSON.FeatureCollection => ({
     type: "FeatureCollection",
     features: !ring().length ? [] : [
+      { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [WORLD, ring()] } },
       { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: ring() } },
       { type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [center.lon, center.lat] } },
     ],
   });
 
-  const map = new MapView({ container: "map", style, bounds: view(), fitBoundsOptions: { padding: 24 } });
+  /** Room around the area on the map. On wide screens the panels cover its left side. */
+  const padding = () => {
+    const panel = $("view").getBoundingClientRect();
+    const frame = $("map").getBoundingClientRect();
+    return { top: 24, right: 24, bottom: 24, left: frame.right - panel.right > 200 ? panel.right - frame.left + 24 : 24 };
+  };
+
+  // The page scrolls, so scrolling over the map only zooms it with Command or Ctrl held, or two fingers.
+  const map = new MapView({ container: "map", style: recolor(streets), bounds: view(), fitBoundsOptions: { padding: padding() }, cooperativeGestures: true });
   map.addControl(new NavigationControl({ showCompass: false }), "top-right");
-  // "load" would wait for every street map tile first.
-  map.once("style.load", () => {
-    const firstLabel = map.getStyle().layers.find((l) => l.type === "symbol")?.id;
-    map.addSource("districts", { type: "geojson", data: shapes, promoteId: "id" });
-    map.addLayer({
-      id: "fill", type: "fill", source: "districts",
-      paint: {
-        "fill-color": ["coalesce", ["feature-state", "color"], "rgba(0,0,0,0)"],
-        "fill-opacity": 0.78,
-      },
-    }, firstLabel);
+
+  /** Adds everything drawn over the street map. A new theme replaces the whole style, so this runs again after one. */
+  function addLayers() {
+    const layers = map.getStyle().layers;
+    const labels = layers.find((l) => l.type === "symbol")?.id;
+    const roads = layers.find((l) => "source-layer" in l && l["source-layer"] === "transportation")?.id ?? labels;
+    const none: FilterSpecification = ["==", ["get", "id"], ""];
     map.addImage("stripes", stripes(), { pixelRatio: 2 });
-    map.addLayer({ id: "near", type: "fill", source: "districts", paint: { "fill-pattern": "stripes", "fill-opacity": 0.6 }, filter: ["==", ["get", "id"], ""] }, firstLabel);
-    map.addLayer({ id: "borders", type: "line", source: "districts", paint: { "line-color": LINE, "line-width": 1 } }, firstLabel);
-    map.addLayer({ id: "marked", type: "line", source: "districts", paint: { "line-color": MARK, "line-width": 2.5 }, filter: ["==", ["get", "id"], ""] }, firstLabel);
-    map.addLayer({ id: "selected", type: "line", source: "districts", paint: { "line-color": INK, "line-width": 3 }, filter: ["==", ["get", "id"], ""] });
     map.addSource("around", { type: "geojson", data: around() });
-    map.addLayer({ id: "circle", type: "line", source: "around", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": INK, "line-width": 1.5, "line-dasharray": [3, 3] } });
-    map.addLayer({ id: "center", type: "circle", source: "around", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": INK, "circle-radius": 5, "circle-stroke-color": LINE, "circle-stroke-width": 2 } });
+    map.addSource("districts", { type: "geojson", data: shapes, promoteId: "id" });
+    // Only the land outside the circle fades. A faded district would look like it has a lower score.
+    map.addLayer({ id: "outside", type: "fill", source: "around", filter: ["==", ["geometry-type"], "Polygon"], paint: { "fill-color": css("surface"), "fill-opacity": 0.6 } }, roads);
+    map.addLayer({ id: "fill", type: "fill", source: "districts", paint: { "fill-color": ["coalesce", ["feature-state", "color"], "rgba(0,0,0,0)"], "fill-opacity": 0.85 } }, roads);
+    map.addLayer({ id: "near", type: "fill", source: "districts", paint: { "fill-pattern": "stripes", "fill-opacity": 0.6 }, filter: none }, roads);
+    map.addLayer({ id: "borders", type: "line", source: "districts", paint: { "line-color": css("muted"), "line-width": 0.7, "line-opacity": 0.6 }, filter: none }, labels);
+    map.addLayer({ id: "circle", type: "line", source: "around", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": css("ring"), "line-width": 2 } }, labels);
+    map.addLayer({ id: "marked", type: "line", source: "districts", paint: { "line-color": css("mark"), "line-width": 2.4 }, filter: none }, labels);
+    map.addLayer({ id: "selected", type: "line", source: "districts", paint: { "line-color": css("ink"), "line-width": 3 }, filter: none }, labels);
     for (const { layer, dots } of pointLayers) {
       map.addSource(`dots-${layer.id}`, { type: "geojson", data: dots });
       map.addLayer({
         id: `dots-${layer.id}`, type: "circle", source: `dots-${layer.id}`,
-        paint: { "circle-color": DOT, "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 3.5, 12, 7], "circle-stroke-color": LINE, "circle-stroke-width": 1.5 },
-      });
+        paint: { "circle-color": css("dot"), "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 2.8, 12, 7], "circle-stroke-color": css("surface"), "circle-stroke-width": 1.2 },
+      }, labels);
     }
+    map.addLayer({ id: "center", type: "circle", source: "around", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-color": css("ink"), "circle-radius": 5, "circle-stroke-color": css("surface"), "circle-stroke-width": 2 } });
     paint();
+  }
+  // "load" would wait for every street map tile first.
+  map.on("style.load", addLayers);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => map.setStyle(recolor(streets), { diff: false }));
 
+  map.once("style.load", () => {
     const tip = $("tooltip");
     const place = (point: { x: number; y: number }) => {
       tip.hidden = false;
@@ -261,15 +310,16 @@ async function start() {
   /** Says what the colors mean, for whatever the map is showing right now. */
   function renderAbout() {
     const signal = signals.get(colorBy);
-    if (signal) {
-      $("about").replaceChildren(
-        el("h2", { textContent: `Map shows: ${title(signal)}` }),
-        el("p", { textContent: `${signal.description} Darker means higher.` }),
-        el("p", { className: "muted", textContent: "The list below is still ordered by overall score." }));
-      return;
-    }
-    const total = query.weights.reduce((sum, w) => sum + Math.abs(w.weight), 0);
     const n = results.length;
+    const warning: string[] = [];
+    if (!n) warning.push(`No district ${inWords()} qualifies. Try turning off a limit under "Adjust the results", or searching a larger area.`);
+    if (cut) warning.push(`This covers ${manifest.state} only, so places across the state line are missing.`);
+    $("about").replaceChildren(
+      el("p", { textContent: preset.summary }),
+      ...(signal ? [el("p", {}, el("strong", { textContent: `The map shows ${signal.label.charAt(0).toLowerCase()}${signal.label.slice(1)}. ` }), `${signal.description} The list is still in order of overall score.`)] : []),
+      ...warning.map((textContent) => el("p", { className: "muted", textContent })));
+
+    const total = query.weights.reduce((sum, w) => sum + Math.abs(w.weight), 0);
     const tooSmall = (w: Query["weights"][number]) => results.filter((r) => r.district.metrics[w.signal]?.uncertain === true).length;
     const parts = [...query.weights].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)).map((w) => {
       const noisy = w.measure === "change" ? tooSmall(w) : 0;
@@ -283,7 +333,7 @@ async function start() {
     const notice: string[] = [];
     if (cutoff()) {
       const near = districts.filter((d) => nearMiss(d, query, area)).length;
-      notice.push(`${n ? `${plural(n, "district")} ${n === 1 ? "qualifies" : "qualify"}.` : `No district ${inWords()} qualifies. Try turning off one of the limits below, or a longer distance.`}${near ? ` ${near === 1 ? "The striped one just misses: it's" : `${near} striped ones just miss: they're`} within 10 percentile points of a cutoff.` : ""}${(query.filters.lowerHalf ?? []).map((id) => ` For districts ${inWords()}, the cutoff for ${signals.get(id)!.label.toLowerCase()} is ${value(signals.get(id)!, areaCutoff(area, id))}.`).join("")} Click any district to see why it isn't ranked.`);
+      notice.push(`${near ? `${near === 1 ? "The striped one just misses: it's" : `${near} striped ones just miss: they're`} within 10 percentile points of a cutoff.` : ""}${(query.filters.lowerHalf ?? []).map((id) => ` For districts ${inWords()}, the cutoff for ${signals.get(id)!.label.toLowerCase()} is ${value(signals.get(id)!, areaCutoff(area, id))}.`).join("")} Click any district to see why it isn't ranked.`);
     }
     if (levels.length < query.weights.length && unproven > 0) {
       notice.push(query.ignoreUncertain && levels.length
@@ -292,14 +342,12 @@ async function start() {
     }
     const missing = districts.filter((d) => matches(d, query, area)).length - n;
     if (missing) notice.push(`${missing} ${missing === 1 ? "district isn't" : "districts aren't"} ranked or colored because some data is missing.`);
-    if (cut) notice.push(`This covers ${manifest.state} only, so places across the state line are missing.`);
     if (manifest.notIncluded.length) notice.push(`Not included yet: ${list(manifest.notIncluded)}.`);
-    $("about").replaceChildren(
-      el("h2", { textContent: `Map shows: ${preset.label}` }),
+    $("method").replaceChildren(
       el("p", { textContent: preset.description }),
       el("h3", { textContent: "What goes into the score" }),
       el("ul", {}, ...parts),
-      ...(notice.length ? [el("p", { className: "notice", textContent: notice.join(" ") })] : []),
+      ...(notice.length ? [el("p", { textContent: notice.join(" ").trim() })] : []),
       ...markers().map((m) => el("p", {}, el("span", { className: "badge", textContent: m.label }), ` ${m.description}`)));
   }
 
@@ -317,10 +365,12 @@ async function start() {
     // Equal-sized groups, so a few extreme districts don't wash out the rest.
     const cuts = [1, 2, 3, 4].map((i) => sorted[Math.floor((i * sorted.length) / 5)] ?? 0);
     const bin = (v: number) => cuts.filter((c) => v >= c).length;
-    if (map.getSource("districts")) {
+    // The layers exist only once the style has loaded, and not while a new theme is loading.
+    if (map.getLayer("center")) {
       map.removeFeatureState({ source: "districts" });
-      for (const [id, v] of entries) map.setFeatureState({ source: "districts", id }, { color: RAMP[bin(v)] });
+      for (const [id, v] of entries) map.setFeatureState({ source: "districts", id }, { color: css(`step-${bin(v) + 1}`) });
       map.setFilter("near", ["in", ["get", "id"], ["literal", districts.filter((d) => nearMiss(d, query, area)).map((d) => d.id)]]);
+      map.setFilter("borders", ["in", ["get", "id"], ["literal", districts.filter((d) => inArea(d, query)).map((d) => d.id)]]);
       const shown = new Set(results.map((r) => r.district.id));
       map.setFilter("marked", ["in", ["get", "id"], ["literal", districts.filter((d) => markers().some((m) => d.markers.includes(m.id)) && shown.has(d.id)).map((d) => d.id)]]);
       for (const { layer } of pointLayers) {
@@ -332,29 +382,20 @@ async function start() {
 
     const signal = signals.get(colorBy);
     const edges = [sorted[0] ?? 0, ...cuts, sorted.at(-1) ?? 0];
-    const labels = signal
-      ? RAMP.map((_, i) => `${value(signal, edges[i])} to ${value(signal, edges[i + 1])}`)
-      : ["Lowest fifth", "Second-lowest fifth", "Middle fifth", "Second-highest fifth", "Highest fifth"];
+    const swatch = (className: string, step?: number) => {
+      const s = el("span", { className });
+      if (step) s.style.background = `var(--step-${step})`;
+      return s;
+    };
+    const row = (...parts: (Node | string)[]) => el("div", { className: "row" }, ...parts);
+    const steps = [1, 2, 3, 4, 5];
     $("legend").replaceChildren(
-      el("strong", { textContent: signal ? title(signal) : "Overall score" }),
-      el("p", { className: "muted", textContent: signal ? "Darker means higher" : `Darker means ${preset.darkerMeans}` }),
-      ...(signal?.average ? [el("p", { className: "muted", textContent: NOTES[signal.average] })] : []),
-      ...(sorted.length ? RAMP.map((color, i) => {
-        const swatch = el("span", { className: "swatch" });
-        swatch.style.background = color;
-        return el("div", { className: "row" }, swatch, labels[i]!);
-      }).reverse() : [el("div", { textContent: "No districts match" })]),
-      ...(cutoff() ? [el("div", { className: "row" }, el("span", { className: "swatch striped" }), "Just missed the cutoff")] : []),
-      ...markers().map((m) => {
-        const swatch = el("span", { className: "swatch" });
-        swatch.style.border = `2.5px solid ${MARK}`;
-        return el("div", { className: "row" }, swatch, m.label);
-      }),
-      ...pointLayers.filter((p) => dotsOn.has(p.layer.id)).map(({ layer }) => {
-        const swatch = el("span", { className: "dot" });
-        swatch.style.background = DOT;
-        return el("div", { className: "row" }, swatch, layer.label);
-      }),
+      ...(!sorted.length ? [row("No districts match")]
+        : signal ? [el("strong", { textContent: title(signal) }), ...steps.map((s) => row(swatch("swatch", s), `${value(signal, edges[s - 1])} to ${value(signal, edges[s])}`)).reverse()]
+        : [row("Lower", el("span", { className: "ramp" }, ...steps.map((s) => swatch("", s))), capital(preset.darkerMeans))]),
+      ...(cutoff() ? [row(swatch("swatch striped"), "Just missed the cutoff")] : []),
+      ...markers().map((m) => row(swatch("swatch marked"), m.label)),
+      ...pointLayers.filter((p) => dotsOn.has(p.layer.id)).map(({ layer }) => row(swatch("dot"), layer.label)),
     );
   }
 
@@ -375,11 +416,8 @@ async function start() {
       .map((c) => c.ignored ? "The change isn't counted in the score."
         : `The ${c.measure === "level" ? "current value" : "change"} ${c.points < 0 ? "lowers" : "raises"} the score by ${Math.abs(c.points).toFixed(2)}.`)
       .join(" ");
-    box.replaceChildren(
-      el("div", { className: "head" },
-        el("div", {}, el("h2", { textContent: d.name }), ...badges(d), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}${result ? `, overall score ${result.score.toFixed(2)}` : ""}.` }),
-          ...(method === "center" && d.id !== center.id ? [el("button", { type: "button", className: "link", textContent: "Center here", onclick: () => { centerOn(d.id); box.querySelector("button")?.focus(); } })] : [])),
-        el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
+    const open = box.querySelector("details.all")?.hasAttribute("open") ?? false;
+    const all = el("details", { className: "all", open }, el("summary", { textContent: `See all ${manifest.signals.length} measures` }),
       ...groups.flatMap((g) => [el("h3", { className: "group", textContent: g.label }), ...g.signals.map((s) => {
         const m = d.metrics[s.id]!;
         return el("div", { className: "signal" },
@@ -394,6 +432,14 @@ async function start() {
           el("div", { className: "top" }, el("strong", { textContent: `${layer.label} found` }), el("span", { className: "value", textContent: String(here.length) })),
           ...(here.length ? [el("ul", { className: "places" }, ...here.map((f) => el("li", {}, `${f.properties!.name} `, el("span", { className: "muted", textContent: `${layer.dateLabel} ${day(f.properties!.date)}` }))))] : []));
       }),
+    );
+    box.replaceChildren(
+      el("div", { className: "head" },
+        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}${result ? `, overall score ${result.score.toFixed(2)}` : ""}.` }),
+          ...(method === "center" && d.id !== center.id ? [el("button", { type: "button", className: "link", textContent: "Center here", onclick: () => { centerOn(d.id); box.querySelector("button")?.focus({ preventScroll: true }); } })] : [])),
+        el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
+      el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: value(s, d.metrics[s.id]?.latest) })))),
+      all,
       notes(),
     );
   }
@@ -406,16 +452,23 @@ async function start() {
       : { view: preset.id, center: opening.center, miles: opening.miles, regionOnly };
     const address = `${location.pathname}${writeAddress(now, opening)}`;
     if (address !== location.pathname + location.search) history.replaceState(null, "", address);
+    $("extent-count").textContent = `${plural(districts.filter((d) => inArea(d, query)).length, "school district")} `;
+    const shown = signals.get(colorBy) ?? lead();
+    const length = showAll ? results.length : LIST_LENGTH;
     $("results").replaceChildren(
-      el("h2", { textContent: results.length > LIST_LENGTH ? `Top ${LIST_LENGTH} of ${results.length} districts by overall score` : `${plural(results.length, "district")} by overall score` }),
-      el("ol", {}, ...results.slice(0, LIST_LENGTH).map((r, i) => {
+      el("div", { className: "head" },
+        el("h2", { textContent: `${plural(results.length, "district")} ${results.length === 1 ? "qualifies" : "qualify"}` }),
+        ...(results.length ? [el("span", { className: "muted", textContent: title(shown) })] : [])),
+      el("ol", {}, ...results.slice(0, length).map((r, i) => {
         const d = r.district;
         const row = el("button", { type: "button", onclick: () => select(d.id) },
-          el("span", { className: "num", textContent: String(i + 1) }),
-          el("span", {}, d.name, ...badges(d), el("div", { className: "muted", textContent: where(d) }), el("div", { className: "muted", textContent: reasons(r) })));
+          el("span", { className: "num muted", textContent: String(i + 1) }),
+          el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) })),
+          el("span", { className: "num", textContent: value(shown, d.metrics[shown.id]?.latest) }));
         row.setAttribute("aria-current", String(d.id === selected));
         return el("li", {}, row);
       })),
+      ...(results.length > LIST_LENGTH ? [el("button", { type: "button", className: "link", textContent: showAll ? "Show fewer" : `Show all ${results.length}`, onclick: () => { showAll = !showAll; render(); $("results").querySelector<HTMLElement>(":scope > .link")?.focus(); } })] : []),
     );
     renderAbout();
     renderDetail();
@@ -426,8 +479,10 @@ async function start() {
   function moveTo() {
     limit(query);
     cut = crossesBorder();
+    showAll = false;
+    renderPlace();
     map.getSource<GeoJSONSource>("around")?.setData(around());
-    map.fitBounds(view(), { padding: 24, animate: !matchMedia("(prefers-reduced-motion: reduce)").matches });
+    map.fitBounds(view(), { padding: padding(), animate: !matchMedia("(prefers-reduced-motion: reduce)").matches });
     render();
   }
 
@@ -440,6 +495,41 @@ async function start() {
     renderControls();
   }
 
+  /** The heading, which is also where the area is chosen. */
+  function renderPlace() {
+    const focused = document.activeElement?.id;
+    const pick = (id: string, label: string, options: [string, string][], now: string, set: (v: string) => void) => {
+      const select = el("select", { onchange: () => set(select.value) }, ...options.map(([v, text]) => new Option(text, v)));
+      select.id = id;
+      select.value = now;
+      select.setAttribute("aria-label", label);
+      return el("span", { className: "pick" }, select);
+    };
+    const count = el("span");
+    count.id = "extent-count";
+    const small = (textContent: string) => el("span", { className: "small", textContent });
+    if (method === "region") {
+      $("place").replaceChildren(small(regionOnly ? "The" : "All of"), ` ${regionOnly ? manifest.regionLabel : manifest.state}`);
+      $("extent").replaceChildren(count, pick("distance", "Area", [["region", `in the ${manifest.regionLabel}`], ["state", `in all of ${manifest.state}`]], regionOnly ? "region" : "state", (v) => { regionOnly = v === "region"; moveTo(); }));
+    } else {
+      const city = cities.includes(center);
+      const places: [string, string][] = [...cities, ...(city ? [] : [center])].map((c) => [c.id, short(c.label)]);
+      if (miles === null) $("place").replaceChildren(small("All of"), ` ${manifest.state}`);
+      else $("place").replaceChildren(small(city ? "The Greater" : "Around"), " ", pick("center", "Search around", places, center.id, centerOn), city ? " Area" : "");
+      $("extent").replaceChildren(count, pick("distance", "Distance", [...manifest.centers.distances.map((n): [string, string] => [String(n), `within ${n} miles`]), ["", `anywhere in ${manifest.state}`]], miles === null ? "" : String(miles), (v) => { miles = v === "" ? null : Number(v); moveTo(); }));
+    }
+    $("place").classList.toggle("long", method === "center" && miles !== null && !cities.includes(center) && short(center.label).length > 16);
+    if (focused === "center" || focused === "distance") document.getElementById(focused)?.focus({ preventScroll: true });
+  }
+
+  function renderViews() {
+    $("views").replaceChildren(...manifest.presets.map((p) => {
+      const button = el("button", { type: "button", textContent: p.label, onclick: () => { usePreset(p.id); $("views").querySelector<HTMLElement>("[aria-pressed=true]")?.focus(); } });
+      button.setAttribute("aria-pressed", String(p.id === preset.id));
+      return button;
+    }));
+  }
+
   function renderControls() {
     const field = (label: string, input: HTMLElement) => el("label", { className: "field" }, label, input);
     const check = (label: string, checked: boolean, set: (on: boolean) => void) => {
@@ -450,22 +540,13 @@ async function start() {
       const ids = preset.query.filters[key];
       return ids?.length ? [check(label(list(ids.map((id) => signals.get(id)!.label.toLowerCase()))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
     };
-    const color = el("select", { onchange: () => { colorBy = color.value; renderAbout(); paint(); } },
+    const color = el("select", { onchange: () => { colorBy = color.value; render(); } },
       new Option("Overall score", "score"), ...groups.map((g) => {
         const group = el("optgroup", {}, ...g.signals.map((s) => new Option(title(s), s.id)));
         group.label = g.label;
         return group;
       }));
     color.value = colorBy;
-
-    const distance = el("select", { onchange: () => { miles = distance.value === "" ? null : Number(distance.value); moveTo(); } }, ...manifest.centers.distances.map((n) => new Option(`Within ${n} miles`, String(n))), new Option(`Anywhere in ${manifest.state}`, ""));
-    distance.id = "distance";
-    distance.value = miles === null ? "" : String(miles);
-
-    const from = el("select", { onchange: () => { centerOn(from.value); $("center").focus(); } }, ...cities.map((c) => new Option(c.label, c.id)),
-      ...(cities.includes(center) ? [] : [new Option(center.label, center.id)]));
-    from.id = "center";
-    from.value = center.id;
 
     const bound = (s: ManifestSignal, side: "min" | "max") => {
       const scale = s.unit === "share" ? 100 : 1;
@@ -482,18 +563,7 @@ async function start() {
       return input;
     };
 
-    const nodes: HTMLElement[] = [];
-    if (manifest.presets.length > 1) {
-      const picker = el("select", { onchange: () => usePreset(picker.value) }, ...manifest.presets.map((p) => new Option(p.label, p.id)));
-      picker.value = preset.id;
-      nodes.push(field("Looking for", picker));
-    }
-    nodes.push(
-      ...(method === "center" ? [
-        field("Search around", from),
-        field("Distance", distance),
-        el("p", { className: "muted hint", textContent: "In a straight line, to where each district's people live on average. To measure from somewhere else, click a district and choose \"Center here\"." }),
-      ] : [check(`${manifest.regionLabel} only`, regionOnly, (on) => { regionOnly = on; moveTo(); })]),
+    $("controls").replaceChildren(
       field("Color the map by", color),
       ...half("upperHalf", (names) => `Only the upper half of ${manifest.state} for ${names}`),
       ...half("lowerHalf", (names) => `Only the lower half of the search area for ${names}`),
@@ -508,19 +578,26 @@ async function start() {
         ...groups.flatMap((g) => [el("h3", { className: "group", textContent: g.label }),
           ...g.signals.map((s) => el("div", { className: "range" }, `${title(s)}${s.unit === "share" ? " (%)" : s.unit === "usd" ? " ($)" : ""}`, bound(s, "min"), bound(s, "max")))])),
     );
-    $("controls").replaceChildren(...nodes);
   }
 
   function usePreset(id: string) {
     preset = manifest.presets.find((x) => x.id === id)!;
     query = fresh(preset);
+    showAll = false;
+    renderViews();
     renderControls();
     render();
   }
+  renderPlace();
   usePreset(preset.id);
 }
 
 type Position = [number, number];
+/** A frame far larger than any map view here, for fading what is outside the circle. */
+const WORLD: Position[] = [[-180, 0], [0, 0], [0, 80], [-180, 80], [-180, 0]];
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** "School District" goes without saying here. */
+const short = (name: string) => name.replace(/ School District$/, "");
 const polygons = (f: GeoJSON.Feature) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : (f.geometry as GeoJSON.MultiPolygon).coordinates) as Position[][][];
 const points = (f: GeoJSON.Feature): Position[] => polygons(f).flat(2);
 

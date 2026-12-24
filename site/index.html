@@ -3,25 +3,33 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <title>Loading…</title>
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <aside id="panel">
-      <header>
-        <h1 id="title"></h1>
+    <div id="page">
+      <header id="head">
+        <a id="logo" href="./"></a>
+        <h1 id="place"></h1>
+        <p id="extent"></p>
       </header>
-      <section id="about"></section>
-      <div id="controls"></div>
+      <nav id="nav"></nav>
+      <section id="view">
+        <div id="views" role="group" aria-label="What to look for"></div>
+        <div id="about"></div>
+        <details id="adjust"><summary>Adjust the results</summary><div id="controls"></div></details>
+        <details id="how"><summary>How this works</summary><div id="method"></div></details>
+      </section>
+      <main>
+        <div id="map" role="region" aria-label="Map of school districts"></div>
+        <div id="legend"></div>
+        <div id="tooltip" hidden></div>
+      </main>
       <section id="detail" aria-live="polite" hidden></section>
       <section id="results"></section>
-      <footer id="sources"></footer>
-    </aside>
-    <main>
-      <div id="map" role="region" aria-label="Map of school districts"></div>
-      <div id="legend"></div>
-      <div id="tooltip" hidden></div>
-    </main>
+    </div>
+    <footer id="sources"></footer>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

@@ -200,6 +200,8 @@ export interface Centers {
 export interface Manifest {
   built: string;
   displayName: string;
+  /** Where visitors can get this site's source code, which the license requires. */
+  sourceCode: string;
   state: string;
   /** The two ways to choose an area: a fixed region, or a distance from a center. */
   regionLabel: string;

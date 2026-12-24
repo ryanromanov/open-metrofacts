@@ -19,6 +19,7 @@ import { constantDollars, divide, MAX_MISSING_ZIPS, sumYears, toDistricts } from
 
 interface Config {
   displayName: string;
+  sourceCode: string;
   state: { fips: string; abbr: string; name: string };
   region: { label: string; countyFips: string[] };
   centers: Centers;
@@ -114,6 +115,7 @@ const districts: District[] = places.map((p, i) => ({
 const manifest: Manifest = {
   built: new Date().toISOString().slice(0, 10),
   displayName: config.displayName,
+  sourceCode: config.sourceCode,
   state: config.state.name,
   regionLabel: config.region.label,
   centers: config.centers,

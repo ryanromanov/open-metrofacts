@@ -121,6 +121,7 @@ async function start() {
     notes(),
     ...manifest.sources.map((s) => el("p", {}, "Data: ", el("a", { href: s.url, textContent: s.name }), `, ${s.publisher}. ${s.notice ?? ""}`)),
     el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${manifest.built}.` }),
+    el("p", {}, `${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" })),
   );
 
   function placeOf(id: string): Center {

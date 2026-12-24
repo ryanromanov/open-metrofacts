@@ -22,7 +22,7 @@ To add a data source, see "Adding a source" in [docs/ARCHITECTURE.md](docs/ARCHI
 
 ## License
 
-Copyright (C) 2026 ryanromanov. Licensed under the [GNU Affero General Public License, version 3](LICENSE) only: if you run a modified version as a website or service, you must offer its users your source code.
+Copyright (C) 2026 ryanromanov. Licensed under the [GNU Affero General Public License, version 3](LICENSE) only: if you run a modified version as a website or service, you must offer its users your source code. The link in the site's footer is `sourceCode` in `config.json`; point it at your version.
 
 The license covers the code. The data isn't included here and stays under each publisher's own terms; see [docs/data-sources.md](docs/data-sources.md).
 

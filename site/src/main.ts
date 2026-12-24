@@ -495,16 +495,69 @@ async function start() {
     renderControls();
   }
 
+  /** A drop-down in the site's own style. The browser's own menu copies the heading's size but not its font. */
+  function picker(label: string, options: [string, string][], now: string, set: (v: string) => void) {
+    const text = options.find(([v]) => v === now)?.[1] ?? "";
+    const items = options.map(([v, name]) => {
+      const item = el("li", { textContent: name, onclick: () => { menu.hidePopover(); if (v !== now) set(v); } });
+      item.tabIndex = -1;
+      item.onpointermove = () => item.focus({ preventScroll: true });
+      item.setAttribute("role", "option");
+      item.setAttribute("aria-selected", String(v === now));
+      return item;
+    });
+    const menu = el("ul", { className: "menu" });
+    menu.append(...items);
+    menu.popover = "auto";
+    menu.setAttribute("role", "listbox");
+    menu.setAttribute("aria-label", label);
+    const button = el("button", { type: "button", className: "pick" }, el("span", { textContent: text }));
+    button.popoverTargetElement = menu;
+    button.setAttribute("aria-haspopup", "listbox");
+    button.setAttribute("aria-label", `${label}: ${text}`);
+    button.onkeydown = (e) => {
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      menu.showPopover();
+    };
+    menu.ontoggle = (e) => {
+      if ((e as ToggleEvent).newState !== "open") return;
+      // Lines the options up with the words they replace, without leaving the window.
+      const at = button.getBoundingClientRect();
+      menu.style.left = `${Math.max(8, Math.min(at.left - 18, document.documentElement.clientWidth - menu.offsetWidth - 8)) + scrollX}px`;
+      menu.style.top = `${at.bottom + 6 + scrollY}px`;
+      (items[options.findIndex(([v]) => v === now)] ?? items[0])?.focus({ preventScroll: true });
+    };
+    menu.onkeydown = (e) => {
+      const i = items.findIndex((item) => item === document.activeElement);
+      const to = (n: number) => items[(n + items.length) % items.length]?.focus();
+      if (e.key === "ArrowDown") to(i + 1);
+      else if (e.key === "ArrowUp") to(i - 1);
+      else if (e.key === "Home") to(0);
+      else if (e.key === "End") to(-1);
+      else if (e.key === "Enter" || e.key === " ") items[i]?.click();
+      else if (e.key === "Tab") menu.hidePopover();
+      else if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const starts = (n: number) => options[n % items.length]?.[1].toLowerCase().startsWith(e.key.toLowerCase());
+        const step = items.findIndex((_, n) => starts(i + 1 + n));
+        if (step >= 0) to(i + 1 + step);
+      } else return;
+      if (e.key !== "Tab") e.preventDefault();
+    };
+    return { button, menu };
+  }
+
   /** The heading, which is also where the area is chosen. */
   function renderPlace() {
     const focused = document.activeElement?.id;
     const pick = (id: string, label: string, options: [string, string][], now: string, set: (v: string) => void) => {
-      const select = el("select", { onchange: () => set(select.value) }, ...options.map(([v, text]) => new Option(text, v)));
-      select.id = id;
-      select.value = now;
-      select.setAttribute("aria-label", label);
-      return el("span", { className: "pick" }, select);
+      const { button, menu } = picker(label, options, now, set);
+      button.id = id;
+      $("head").append(menu);
+      return button;
     };
+    // The menus sit outside the heading so their options aren't read as part of it.
+    $("head").querySelectorAll(".menu").forEach((menu) => menu.remove());
     const count = el("span");
     count.id = "extent-count";
     const small = (textContent: string) => el("span", { className: "small", textContent });

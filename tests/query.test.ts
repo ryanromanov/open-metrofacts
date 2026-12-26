@@ -84,3 +84,16 @@ test("the lower half follows the area being searched", () => {
   assert.deepEqual(at(10), ["noisy", "missing"], "200 is the dearest nearby");
   assert.deepEqual(at(80), ["noisy", "missing"], "200 and 300 are the dearer half");
 });
+
+test("being in the upper half on any one signal can be enough, and the best one sets the score", () => {
+  const q: Query = { weights: [{ signal: "income", measure: "level", weight: 1 }, { signal: "price", measure: "level", weight: 1 }], scoreBy: "best", filters: { anyUpperHalf: ["income", "price"] }, ignoreUncertain: false };
+  const make = (id: string, a: number | null, b: number | null) => district(id, true, { latest: a, levelZ: a }, { latest: b, levelZ: b });
+  const all = [make("first only", 0.5, -1), make("second only", -1, 1), make("no data on one", 0.2, null), make("neither", -0.1, -1), make("no data", null, null)];
+  const found = runQuery(all, q);
+  assert.deepEqual(found.map((r) => r.district.id), ["second only", "first only", "no data on one"]);
+  assert.deepEqual(found.map((r) => r.contributions.map((c) => c.signal)), [["price"], ["income"], ["income"]]);
+  assert.deepEqual(misses(all[0]!, q, new Map()), [], "missing one of them isn't a miss");
+  assert.equal(misses(all[3]!, q, new Map()).length, 2);
+  assert.equal(nearMiss(all[3]!, q, new Map()), true, "close on one is a near miss");
+  assert.equal(nearMiss(all[4]!, q, new Map()), false);
+});

@@ -64,8 +64,8 @@ option, optgroup { font-size: 16px; font-weight: 400; color: CanvasText; backgro
 #nav a:hover { text-decoration: underline; }
 
 #view { grid-row: 2; padding: 18px 24px 20px; border-radius: 0 0 16px 16px; }
-#views { display: flex; gap: 4px; margin: 0 -6px 14px; }
-#views button { flex: auto; padding: 6px 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
+#views { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 -6px 14px; }
+#views button { padding: 6px 10px; border-radius: 999px; font-size: 14px; white-space: nowrap; }
 #views button:hover { background: var(--warm); }
 #views button[aria-pressed="true"] { background: var(--accent); color: var(--surface); font-weight: 700; }
 #about p, #method p { margin-bottom: 8px; }

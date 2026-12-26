@@ -8,7 +8,7 @@ import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, pastNotYet, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
 import { readAddress, writeAddress, type Place } from "./address.ts";
-import { changeText, day, list, NOTES, plural, rewards, title, value } from "./format.ts";
+import { changeText, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
 // Nothing in this file names a signal: everything comes from manifest.json, so new plugins just appear.
 
@@ -115,7 +115,7 @@ async function start() {
     const m = d.metrics[s.id];
     return m?.latest != null && m.levelZ !== null && m.levelZ >= 0 ? Math.min(low, m.latest) : low;
   }, Infinity)]));
-  const cutoff = () => !!(query.filters.upperHalf?.length || query.filters.lowerHalf?.length);
+  const cutoff = () => !!(query.filters.upperHalf?.length || query.filters.anyUpperHalf?.length || query.filters.lowerHalf?.length);
   const markers = () => (preset.hideMarkers ? [] : manifest.markers);
   const badges = (d: District) => markers().filter((m) => d.markers.includes(m.id)).map((m) => el("span", { className: "badge", textContent: m.label }));
 
@@ -324,7 +324,7 @@ async function start() {
     const parts = [...query.weights].sort((a, b) => Math.abs(b.weight) - Math.abs(a.weight)).map((w) => {
       const noisy = w.measure === "change" ? tooSmall(w) : 0;
       return el("li", {},
-        el("div", { className: "top" }, el("span", { textContent: w.measure === "level" ? `${title(signals.get(w.signal)!)} (${w.weight < 0 ? "lower" : "higher"} is better)` : rewards(signals.get(w.signal)!, w) }), el("span", { className: "num", textContent: `${Math.round((Math.abs(w.weight) / total) * 100)}%` })),
+        el("div", { className: "top" }, el("span", { textContent: w.measure === "level" ? `${title(signals.get(w.signal)!)} (${w.weight < 0 ? "lower" : "higher"} is better)` : rewards(signals.get(w.signal)!, w) }), ...(query.scoreBy === "best" ? [] : [el("span", { className: "num", textContent: `${Math.round((Math.abs(w.weight) / total) * 100)}%` })])),
         ...(noisy ? [el("div", { className: "muted", textContent: `Too small to be sure of in ${noisy} of ${n} districts${query.ignoreUncertain ? ", so not counted there" : ""}` })] : []));
     });
 
@@ -345,7 +345,7 @@ async function start() {
     if (manifest.notIncluded.length) notice.push(`Not included yet: ${list(manifest.notIncluded)}.`);
     $("method").replaceChildren(
       el("p", { textContent: preset.description }),
-      el("h3", { textContent: "What goes into the score" }),
+      el("h3", { textContent: query.scoreBy === "best" ? "What goes into the score: whichever ranks higher" : "What goes into the score" }),
       el("ul", {}, ...parts),
       ...(notice.length ? [el("p", { textContent: notice.join(" ").trim() })] : []),
       ...markers().map((m) => el("p", {}, el("span", { className: "badge", textContent: m.label }), ` ${m.description}`)));
@@ -454,17 +454,20 @@ async function start() {
     if (address !== location.pathname + location.search) history.replaceState(null, "", address);
     $("extent-count").textContent = `${plural(districts.filter((d) => inArea(d, query)).length, "school district")} `;
     const shown = signals.get(colorBy) ?? lead();
+    // When only the best signal counts, it differs by district, so each row names its own.
+    const own = query.scoreBy === "best" && !signals.has(colorBy);
     const length = showAll ? results.length : LIST_LENGTH;
     $("results").replaceChildren(
       el("div", { className: "head" },
         el("h2", { textContent: `${plural(results.length, "district")} ${results.length === 1 ? "qualifies" : "qualify"}` }),
-        ...(results.length ? [el("span", { className: "muted", textContent: title(shown) })] : [])),
+        ...(results.length && !own ? [el("span", { className: "muted", textContent: title(shown) })] : [])),
       el("ol", {}, ...results.slice(0, length).map((r, i) => {
         const d = r.district;
         const row = el("button", { type: "button", onclick: () => select(d.id) },
           el("span", { className: "num muted", textContent: String(i + 1) }),
-          el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) })),
-          el("span", { className: "num", textContent: value(shown, d.metrics[shown.id]?.latest) }));
+          el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) }),
+            ...(own ? r.contributions.map((c) => signals.get(c.signal)!).map((s) => el("div", { className: "muted", textContent: `${title(s)}: ${value(s, d.metrics[s.id]?.latest)}` })) : [])),
+          ...(own ? [] : [el("span", { className: "num", textContent: value(shown, d.metrics[shown.id]?.latest) })]));
         row.setAttribute("aria-current", String(d.id === selected));
         return el("li", {}, row);
       })),
@@ -589,9 +592,9 @@ async function start() {
       const input = el("input", { type: "checkbox", checked, onchange: () => { set(input.checked); render(); } });
       return el("label", { className: "check" }, input, label);
     };
-    const half = (key: "upperHalf" | "lowerHalf" | "notAllUpperHalf", label: (names: string) => string) => {
+    const half = (key: "upperHalf" | "anyUpperHalf" | "lowerHalf" | "notAllUpperHalf", label: (names: string) => string, or = false) => {
       const ids = preset.query.filters[key];
-      return ids?.length ? [check(label(list(ids.map((id) => signals.get(id)!.label.toLowerCase()))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
+      return ids?.length ? [check(label((or ? listOr : list)(ids.map((id) => signals.get(id)!.label.toLowerCase()))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
     };
     const color = el("select", { onchange: () => { colorBy = color.value; render(); } },
       new Option("Overall score", "score"), ...groups.map((g) => {
@@ -619,6 +622,7 @@ async function start() {
     $("controls").replaceChildren(
       field("Color the map by", color),
       ...half("upperHalf", (names) => `Only the upper half of ${manifest.state} for ${names}`),
+      ...half("anyUpperHalf", (names) => `Only the upper half of ${manifest.state} for ${names}`, true),
       ...half("lowerHalf", (names) => `Only the lower half of the search area for ${names}`),
       ...half("notAllUpperHalf", (names) => `Leave out districts already in the upper half for ${names}`),
       ...markers().map((m) => check(`"${m.label}" districts only`, !!query.filters.markers?.includes(m.id),

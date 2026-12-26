@@ -14,15 +14,21 @@ export interface Result {
   contributions: Contribution[];
 }
 
-/** Null when any weighted signal is missing, so incomplete districts are never ranked. */
+/** Null when any weighted signal is missing, so incomplete districts are never ranked. When only the best one counts, one is enough. */
 export function scoreDistrict(district: District, query: Query): Result | null {
   const contributions: Contribution[] = [];
   for (const w of query.weights) {
     const m = district.metrics[w.signal];
     const z = w.measure === "level" ? m?.levelZ : m?.changeZ;
+    if (z == null && query.scoreBy === "best") continue;
     if (z == null) return null;
     const ignored = query.ignoreUncertain && w.measure === "change" && m?.uncertain === true;
     contributions.push({ ...w, ignored, points: ignored ? 0 : z * w.weight });
+  }
+  if (query.scoreBy === "best") {
+    if (!contributions.length) return null;
+    const best = contributions.reduce((a, b) => (b.points > a.points ? b : a));
+    return { district, contributions: [best], score: best.points };
   }
   return { district, contributions, score: contributions.reduce((sum, c) => sum + c.points, 0) };
 }
@@ -37,6 +43,8 @@ export interface Miss {
   /** The half it needed to be in: the upper half of the state, or the lower half of the area being searched. */
   half: "upper" | "lower";
   near: boolean;
+  /** One of several signals where any one would have been enough. */
+  either?: true;
 }
 
 /** The latest values in the area being searched, sorted, for each signal the query wants in the area's lower half. */
@@ -62,7 +70,7 @@ export function areaCutoff(area: AreaValues, signal: string): number | undefined
 
 /** Every signal the upper-half and lower-half filters look at. */
 export function halfFilters({ filters }: Query): string[] {
-  return [...(filters.upperHalf ?? []), ...(filters.lowerHalf ?? []), ...(filters.notAllUpperHalf ?? [])];
+  return [...(filters.upperHalf ?? []), ...(filters.anyUpperHalf ?? []), ...(filters.lowerHalf ?? []), ...(filters.notAllUpperHalf ?? [])];
 }
 
 /** The upper-half and lower-half requirements a district falls short of. */
@@ -74,14 +82,15 @@ export function misses(district: District, query: Query, area: AreaValues): Miss
     if (above !== null && (half === "upper" ? above >= 0 : above < 0)) return [];
     return [{ signal, latest, half, near: above !== null && Math.abs(above) <= NEAR }];
   };
-  const { upperHalf = [], lowerHalf = [] } = query.filters;
-  return [...upperHalf.flatMap((s) => check(s, "upper")), ...lowerHalf.flatMap((s) => check(s, "lower"))];
+  const { upperHalf = [], anyUpperHalf = [], lowerHalf = [] } = query.filters;
+  const either = anyUpperHalf.flatMap((s) => check(s, "upper")).map((m): Miss => ({ ...m, either: true }));
+  return [...upperHalf.flatMap((s) => check(s, "upper")), ...(either.length === anyUpperHalf.length ? either : []), ...lowerHalf.flatMap((s) => check(s, "lower"))];
 }
 
 /** Passes every other filter and is only just on the wrong side of the middle on whatever it misses. */
 export function nearMiss(district: District, query: Query, area: AreaValues): boolean {
   const missed = misses(district, query, area);
-  return missed.length > 0 && missed.every((m) => m.near) && matches(district, { ...query, filters: { ...query.filters, upperHalf: [], lowerHalf: [] } }, area);
+  return missed.length > 0 && missed.every((m) => m.near || (m.either && missed.some((o) => o.either && o.near))) && matches(district, { ...query, filters: { ...query.filters, upperHalf: [], anyUpperHalf: [], lowerHalf: [] } }, area);
 }
 
 /** Already in the upper half on everything the query lists, or missing a value, so "not yet" can't be said of it. */

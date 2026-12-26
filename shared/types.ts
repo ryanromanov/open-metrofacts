@@ -126,6 +126,8 @@ export interface Weight {
 /** The one search format: presets and page controls both use it. */
 export interface Query {
   weights: Weight[];
+  /** Score by whichever weighted signal is best for each district, skipping missing ones, instead of adding them all up. */
+  scoreBy?: "best";
   filters: {
     /** Only districts in the fixed region. */
     regionOnly?: boolean;
@@ -135,6 +137,8 @@ export interface Query {
     ranges?: { signal: string; min?: number; max?: number }[];
     /** Signals whose latest value must be in the upper half of all districts in the state. */
     upperHalf?: string[];
+    /** Signals where being in the state's upper half on any one is enough. Missing data on the others doesn't count against a district. */
+    anyUpperHalf?: string[];
     /** Signals whose latest value must be in the lower half of the area being searched: the circle, the region, or the whole state. */
     lowerHalf?: string[];
     /** Leaves out districts already in the upper half on every one of these signals. */

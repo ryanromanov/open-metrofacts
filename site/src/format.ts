@@ -32,6 +32,7 @@ export function rewards(signal: SignalDef, w: Weight): string {
 export const plural = (n: number, thing: string): string => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
 export const list = (items: string[]): string => new Intl.ListFormat("en-US").format(items);
+export const listOr = (items: string[]): string => new Intl.ListFormat("en-US", { type: "disjunction" }).format(items);
 
 /** One sentence comparing the district's change with the state's. */
 export function changeText(signal: SignalDef, m: Metric, periods: string[], state: string): string {

@@ -35,8 +35,8 @@ export default {
   derived: [
     {
       id: "new_homes_rate",
-      label: "New homes per 1,000",
-      description: "Homes given building permits over five years, for every 1,000 homes already there. Includes apartments.",
+      label: "New homes permitted per 1,000",
+      description: "Homes given building permits over the latest five years, for every 1,000 homes already there. Includes apartments. Not every permitted home gets built.",
       unit: "rate",
       change: "points",
       numerator: "permitted_homes",

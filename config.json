@@ -105,10 +105,10 @@
   ],
   "presets": [
     {
-      "id": "score-plus",
-      "label": "Score Plus",
-      "summary": "Strong test scores for a lower monthly cost. It starts with districts already in the upper half of Pennsylvania for scores, in grades 3 to 8 and in high school.",
-      "description": "Districts whose test scores are already in the upper half of Pennsylvania, in both grades 3 to 8 and high school, ranked by strong scores and a lower estimated monthly cost: a mortgage on the typical home plus property tax. It shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
+      "id": "high-scores-lower-cost",
+      "label": "High scores, lower cost",
+      "summary": "Districts with test scores in the state's upper half, ranked by scores and monthly cost.",
+      "description": "We start with districts in the upper half of Pennsylvania for test scores, both in grades 3 to 8 and in high school. Then we rank them: half on those scores, and half on how low the estimated monthly cost is. That cost is a mortgage on the typical home plus property tax. This shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
       "darkerMeans": "better scores for a lower monthly cost",
       "query": {
         "weights": [
@@ -140,7 +140,7 @@
     {
       "id": "scores-to-value",
       "label": "Scores to home value",
-      "summary": "Half test scores, half how low home values are. There's no minimum score, so very cheap homes can lift a district whose scores are low.",
+      "summary": "Test scores compared with home values, with no minimum score.",
       "description": "Districts ranked only by their test scores and home values. Half the score is test scores, in grades 3 to 8 and high school, and half is how low home values are. There's no minimum for test scores, so very cheap homes can lift a district whose scores are low. Test scores also reflect family income, so they don't show how well a school teaches.",
       "darkerMeans": "better scores for lower home values",
       "hideMarkers": true,
@@ -169,9 +169,9 @@
     {
       "id": "could-be-next",
       "label": "Could be next",
-      "summary": "Looks for lower home values than the area's middle district, more new homes than most, and scores that aren't in the upper half yet. These are long shots to look into, not a forecast.",
-      "description": "Districts that aren't in the upper half of Pennsylvania for both grades 3 to 8 and high school yet, where homes cost less than in the middle district of the area you're searching, and more were built in the 2010s than in the state's middle district. Changing the area can change which districts qualify. They're ordered only by how much was built, which comes from a survey, so a district near the cutoff could belong on either side of it. Building more homes is only a loose hint that schools may improve, and it's often wrong for a single district, so treat these as long shots to look into, not a forecast.",
-      "darkerMeans": "more homes added in the 2010s",
+      "summary": "Cheaper areas with lower test scores, but more homes built or approved since 2010.",
+      "description": "Districts where homes cost less than in the middle district of the area you're searching, and test scores aren't in the upper half of Pennsylvania for both grades 3 to 8 and high school. They also added more homes for their size than the state's middle district, by either of two measures: homes built from 2010 to 2019, or homes given building permits from 2020 to 2024. One is enough, and missing permit data doesn't count against a district. They're ordered by whichever measure ranks higher in the state. The 2010s figure comes from a survey, so a district near the cutoff could belong on either side of it. Building more homes is only a loose hint that schools may improve, and it's often wrong for a single district.",
+      "darkerMeans": "more homes added or approved",
       "hideMarkers": true,
       "query": {
         "weights": [
@@ -179,11 +179,18 @@
             "signal": "homes_added_2010s",
             "measure": "level",
             "weight": 1
+          },
+          {
+            "signal": "new_homes_rate",
+            "measure": "level",
+            "weight": 1
           }
         ],
+        "scoreBy": "best",
         "filters": {
-          "upperHalf": [
-            "homes_added_2010s"
+          "anyUpperHalf": [
+            "homes_added_2010s",
+            "new_homes_rate"
           ],
           "lowerHalf": [
             "median_home_value"

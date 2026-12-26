@@ -238,6 +238,7 @@ async function start() {
     const tip = $("tooltip");
     const place = (point: { x: number; y: number }) => {
       tip.hidden = false;
+      tip.classList.remove("tapped");
       // Beside the pointer, or on its other side where there's no room.
       const { clientWidth, clientHeight } = map.getContainer();
       const spot = (at: number, size: number, room: number) => (at + 14 + size <= room - 8 ? at + 14 : Math.max(8, Math.min(at - 14 - size, room - size - 8)));
@@ -256,18 +257,32 @@ async function start() {
       place(point);
       return true;
     };
-    map.on("mousemove", "fill", (e) => {
-      const d = byId.get(String(e.features?.[0]?.id));
-      if (!d || showDots(e.point, 1)) return;
+    const describe = (d: District, ...more: Node[]) => {
       const rank = results.findIndex((r) => r.district.id === d.id);
       const text = colorBy !== "score" ? value(signals.get(colorBy)!, d.metrics[colorBy]?.latest) : rank < 0 ? "Not ranked" : rankText(d.id);
       const points = colorBy !== "score" ? [] : rank < 0 ? whyNot(d).map(capital) : reasons(results[rank]!);
       tip.replaceChildren(el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { textContent: text }),
-        ...(points.length ? [el("ul", { className: "muted" }, ...points.map((textContent) => el("li", { textContent })))] : []));
+        ...(points.length ? [el("ul", { className: "muted" }, ...points.map((textContent) => el("li", { textContent })))] : []), ...more);
+    };
+    map.on("mousemove", "fill", (e) => {
+      const d = byId.get(String(e.features?.[0]?.id));
+      if (!d || showDots(e.point, 1)) return;
+      describe(d);
       place(e.point);
     });
     map.on("mouseleave", "fill", () => { tip.hidden = true; map.getCanvas().style.cursor = ""; });
-    map.on("click", "fill", (e) => { if (!showDots(e.point, 6)) select(String(e.features?.[0]?.id)); });
+    map.on("click", "fill", (e) => {
+      const d = byId.get(String(e.features?.[0]?.id));
+      if (!d || showDots(e.point, 6)) return;
+      // On a phone the details are below the map, so a tap keeps the map in view and offers them.
+      const phone = matchMedia("(hover: none) and (max-width: 900px)").matches;
+      select(d.id, !phone);
+      if (!phone) return;
+      describe(d, el("button", { type: "button", className: "link", textContent: "See details", onclick: () => { tip.hidden = true; $("detail").scrollIntoView({ block: "start" }); } }));
+      place(e.point);
+      tip.classList.add("tapped");
+    });
+    map.on("movestart", () => { tip.hidden = true; });
   });
 
   function rankText(id: string): string {
@@ -403,10 +418,10 @@ async function start() {
     );
   }
 
-  function select(id: string | null) {
+  function select(id: string | null, scroll = true) {
     selected = id;
     render();
-    if (id) $("detail").scrollIntoView({ block: "nearest" });
+    if (id && scroll) $("detail").scrollIntoView({ block: "nearest" });
   }
 
   function renderDetail() {

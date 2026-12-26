@@ -33,6 +33,21 @@ export function scoreDistrict(district: District, query: Query): Result | null {
   return { district, contributions, score: contributions.reduce((sum, c) => sum + c.points, 0) };
 }
 
+/**
+ * Points out of 100 for a score or one part of it, before adding the 50 that means the middle of the state.
+ * A level is a standardized rank, and evenly spread ranks have a standard deviation of 100 / sqrt(12) percentile points.
+ */
+export function pointsOf100(points: number, query: Query): number {
+  const weights = query.weights.map((w) => Math.abs(w.weight));
+  const total = query.scoreBy === "best" ? Math.max(...weights) : weights.reduce((sum, w) => sum + w, 0);
+  return ((points / total) * 100) / Math.sqrt(12);
+}
+
+/** A score from 0 to 100: the weighted average of where the district ranks in the state on each signal, 100 being best. */
+export function outOf100(score: number, query: Query): number {
+  return Math.round(Math.min(100, Math.max(0, 50 + pointsOf100(score, query))));
+}
+
 /** How far past the middle still counts as a near miss, in percentile points. */
 const NEAR = 10;
 

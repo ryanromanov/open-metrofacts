@@ -158,6 +158,8 @@ export interface Preset {
   description: string;
   /** What the strong end of the map's colors means, for the legend. */
   darkerMeans: string;
+  /** What this view's score is called. "Score" if left out. */
+  scoreName?: string;
   /** Leave the markers off the map, list and controls in this view. */
   hideMarkers?: boolean;
   query: Query;

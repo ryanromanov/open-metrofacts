@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { areaCutoff, areaValues, matches, misses, nearMiss, runQuery } from "../shared/query.ts";
+import { areaCutoff, areaValues, matches, misses, nearMiss, outOf100, runQuery, scoreDistrict } from "../shared/query.ts";
 import type { District, Metric, Query } from "../shared/types.ts";
 
 const metric = (m: Partial<Metric>): Metric => ({
@@ -96,4 +96,18 @@ test("being in the upper half on any one signal can be enough, and the best one 
   assert.equal(misses(all[3]!, q, new Map()).length, 2);
   assert.equal(nearMiss(all[3]!, q, new Map()), true, "close on one is a near miss");
   assert.equal(nearMiss(all[4]!, q, new Map()), false);
+});
+
+test("scores run from 0 to 100 with the middle at 50", () => {
+  // The top and bottom of evenly spread ranks are sqrt(3) standard deviations from the middle.
+  const top = Math.sqrt(3);
+  const q: Query = { weights: [{ signal: "income", measure: "level", weight: 0.25 }, { signal: "price", measure: "level", weight: -0.5 }], filters: {}, ignoreUncertain: false };
+  const out = (income: number, price: number, query = q) => outOf100(scoreDistrict(district("x", true, { levelZ: income }, { levelZ: price }), query)!.score, query);
+  assert.equal(out(top, -top), 100);
+  assert.equal(out(-top, top), 0);
+  assert.equal(out(0, 0), 50);
+  assert.equal(out(top, 0), 67, "a third of the weight");
+  assert.equal(out(top * 1.1, -top * 1.1), 100, "never above 100");
+  const best: Query = { ...q, scoreBy: "best", weights: q.weights.map((w) => ({ ...w, weight: 1 })) };
+  assert.equal(out(top / 2, -top, best), 75, "only the best one counts");
 });

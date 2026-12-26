@@ -29,7 +29,9 @@ Sources that share a publisher's file format can share code in a folder beside `
 The page loads its street map from OpenFreeMap (no key). If that fails, districts still draw on a plain background. The font, Lato, is served with the site.
 
 ## The look
-The map fills the screen and panels float over it; on narrow screens everything stacks. Every color is set once in `site/src/style.css`, for light and dark, and `main.ts` reads the map's colors from there, including the street map's. A preset's `summary` shows under its name, and its `description` is under "How this works". The large numbers for a chosen district are whatever the presets score or filter by, and the number beside each district in the list is the one with the most weight in that view.
+The map fills the screen and panels float over it; on narrow screens everything stacks. Every color is set once in `site/src/style.css`, for light and dark, and `main.ts` reads the map's colors from there, including the street map's. A preset's `summary` shows under its name, and its `description` is under "How this works". The large numbers for a chosen district are whatever the presets score or filter by, and each row in the list names the one with the most weight in that view.
+
+Scores show as 0 to 100 (`outOf100` in `shared/query.ts`): the weighted average of where a district ranks in the state on each signal, so 50 is the middle. This is exact only for weights on levels, which are ranks; a weight on a change is not.
 
 ## Two ways to choose an area
 The same data, scores and code (`site/src/main.ts`), on two separate pages. Each links to the other at the top.

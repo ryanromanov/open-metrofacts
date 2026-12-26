@@ -107,6 +107,7 @@
     {
       "id": "metro-score",
       "label": "Metro Score",
+      "scoreName": "Metro Score",
       "summary": "Good test scores for a lower monthly cost. Only includes districts in the state's upper half for scores.",
       "description": "The Metro Score is half test scores and half how low the estimated monthly cost is. It only covers districts in the upper half of Pennsylvania for test scores, both in grades 3 to 8 and in high school. The monthly cost is a mortgage on the typical home plus property tax. This shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
       "darkerMeans": "better scores for a lower monthly cost",
@@ -169,6 +170,7 @@
     {
       "id": "could-be-next",
       "label": "Could be next",
+      "scoreName": "Building score",
       "summary": "Cheaper areas with lower test scores, but more homes built or approved since 2010.",
       "description": "Districts where homes cost less than in the middle district of the area you're searching, and test scores aren't in the upper half of Pennsylvania for both grades 3 to 8 and high school. They also added more homes for their size than the state's middle district, by either of two measures: homes built from 2010 to 2019, or homes given building permits from 2020 to 2024. One is enough, and missing permit data doesn't count against a district. They're ordered by whichever measure ranks higher in the state. The 2010s figure comes from a survey, so a district near the cutoff could belong on either side of it. Building more homes is only a loose hint that schools may improve, and it's often wrong for a single district.",
       "darkerMeans": "more homes added or approved",

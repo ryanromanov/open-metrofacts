@@ -5,7 +5,7 @@ import "@fontsource/lato/300.css";
 import "@fontsource/lato/400.css";
 import "@fontsource/lato/700.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
-import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, pastNotYet, runQuery, type Result } from "../../shared/query.ts";
+import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
 import { readAddress, writeAddress, type Place } from "./address.ts";
 import { changeText, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
@@ -116,6 +116,7 @@ async function start() {
     return m?.latest != null && m.levelZ !== null && m.levelZ >= 0 ? Math.min(low, m.latest) : low;
   }, Infinity)]));
   const cutoff = () => !!(query.filters.upperHalf?.length || query.filters.anyUpperHalf?.length || query.filters.lowerHalf?.length);
+  const scoreName = () => preset.scoreName ?? "score";
   const markers = () => (preset.hideMarkers ? [] : manifest.markers);
   const badges = (d: District) => markers().filter((m) => d.markers.includes(m.id)).map((m) => el("span", { className: "badge", textContent: m.label }));
 
@@ -140,7 +141,7 @@ async function start() {
   let showAll = false;
   /** The numbers shown large for a chosen district: everything the views score or filter by. */
   const facts = [...new Set(manifest.presets.flatMap((p) => [...p.query.weights.map((w) => w.signal), ...halfFilters(p.query)]))].map((id) => signals.get(id)!);
-  /** The number beside each district in the list: what counts most in this view. */
+  /** The signal named beside each district in the list: what counts most in this view. */
   const lead = () => signals.get(preset.query.weights.reduce((a, b) => (Math.abs(b.weight) > Math.abs(a.weight) ? b : a)).signal)!;
   /** What "the lower half" is measured against, for the area on screen. */
   let area = areaValues(districts, query);
@@ -259,7 +260,7 @@ async function start() {
     };
     const describe = (d: District, ...more: Node[]) => {
       const rank = results.findIndex((r) => r.district.id === d.id);
-      const text = colorBy !== "score" ? value(signals.get(colorBy)!, d.metrics[colorBy]?.latest) : rank < 0 ? "Not ranked" : rankText(d.id);
+      const text = colorBy !== "score" ? value(signals.get(colorBy)!, d.metrics[colorBy]?.latest) : rank < 0 ? "Not ranked" : `${capital(scoreName())} ${outOf100(results[rank]!.score, query)}. ${rankText(d.id)}`;
       const points = colorBy !== "score" ? [] : rank < 0 ? whyNot(d).map(capital) : reasons(results[rank]!);
       tip.replaceChildren(el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { textContent: text }),
         ...(points.length ? [el("ul", { className: "muted" }, ...points.map((textContent) => el("li", { textContent })))] : []), ...more);
@@ -335,7 +336,7 @@ async function start() {
     if (cut) warning.push(`This covers ${manifest.state} only, so places across the state line are missing.`);
     $("about").replaceChildren(
       el("p", { textContent: preset.summary }),
-      ...(signal ? [el("p", {}, el("strong", { textContent: `The map shows ${signal.label.charAt(0).toLowerCase()}${signal.label.slice(1)}. ` }), `${signal.description} The list is still in order of overall score.`)] : []),
+      ...(signal ? [el("p", {}, el("strong", { textContent: `The map shows ${signal.label.charAt(0).toLowerCase()}${signal.label.slice(1)}. ` }), `${signal.description} The list is still in order of ${scoreName()}.`)] : []),
       ...warning.map((textContent) => el("p", { className: "muted", textContent })));
 
     const total = query.weights.reduce((sum, w) => sum + Math.abs(w.weight), 0);
@@ -366,6 +367,7 @@ async function start() {
       el("p", { textContent: preset.description }),
       el("h3", { textContent: query.scoreBy === "best" ? "What goes into the score: whichever ranks higher" : "What goes into the score" }),
       el("ul", {}, ...parts),
+      el("p", { textContent: `Scores go from 0 to 100, based on where a district ranks in ${manifest.state}. 50 is the middle, and 100 would be the best in the state on ${query.scoreBy === "best" ? "at least one of these" : "everything"}.` }),
       ...(notice.length ? [el("p", { textContent: notice.join(" ").trim() })] : []),
       ...markers().map((m) => el("p", {}, el("span", { className: "badge", textContent: m.label }), ` ${m.description}`)));
   }
@@ -433,7 +435,7 @@ async function start() {
     const scoreLine = (s: ManifestSignal): string => (result?.contributions ?? [])
       .filter((c) => c.signal === s.id)
       .map((c) => c.ignored ? "The change isn't counted in the score."
-        : `The ${c.measure === "level" ? "current value" : "change"} ${c.points < 0 ? "lowers" : "raises"} the score by ${Math.abs(c.points).toFixed(2)}.`)
+        : `The ${c.measure === "level" ? "current value" : "change"} ${c.points < 0 ? "lowers" : "raises"} the score by ${plural(Math.round(Math.abs(pointsOf100(c.points, query))), "point")}.`)
       .join(" ");
     const open = box.querySelector("details.all")?.hasAttribute("open") ?? false;
     const all = el("details", { className: "all", open }, el("summary", { textContent: `See all ${manifest.signals.length} measures` }),
@@ -454,7 +456,7 @@ async function start() {
     );
     box.replaceChildren(
       el("div", { className: "head" },
-        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}${result ? `, overall score ${result.score.toFixed(2)}` : ""}.` }),
+        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), ...(result ? [el("p", { className: "score" }, el("strong", { textContent: String(outOf100(result.score, query)) }), ` ${capital(scoreName())}, out of 100`)] : []), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}.` }),
           ...(method === "center" && d.id !== center.id ? [el("button", { type: "button", className: "link", textContent: "Center here", onclick: () => { centerOn(d.id); box.querySelector("button")?.focus({ preventScroll: true }); } })] : [])),
         el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
       el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: value(s, d.metrics[s.id]?.latest) })))),
@@ -472,21 +474,21 @@ async function start() {
     const address = `${location.pathname}${writeAddress(now, opening)}`;
     if (address !== location.pathname + location.search) history.replaceState(null, "", address);
     $("extent-count").textContent = `${plural(districts.filter((d) => inArea(d, query)).length, "school district")} `;
-    const shown = signals.get(colorBy) ?? lead();
-    // When only the best signal counts, it differs by district, so each row names its own.
-    const own = query.scoreBy === "best" && !signals.has(colorBy);
+    const shown = signals.get(colorBy);
+    /** The signal that counts most, named in each row. When only the best one counts, it differs by district. */
+    const main = (r: Result) => (query.scoreBy === "best" ? signals.get(r.contributions[0]!.signal)! : lead());
     const length = showAll ? results.length : LIST_LENGTH;
     $("results").replaceChildren(
       el("div", { className: "head" },
         el("h2", { textContent: `${plural(results.length, "district")} ${results.length === 1 ? "qualifies" : "qualify"}` }),
-        ...(results.length && !own ? [el("span", { className: "muted", textContent: title(shown) })] : [])),
+        ...(results.length ? [el("span", { className: "muted", textContent: shown ? title(shown) : capital(scoreName()) })] : [])),
       el("ol", {}, ...results.slice(0, length).map((r, i) => {
         const d = r.district;
         const row = el("button", { type: "button", onclick: () => select(d.id) },
           el("span", { className: "num muted", textContent: String(i + 1) }),
           el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) }),
-            ...(own ? r.contributions.map((c) => signals.get(c.signal)!).map((s) => el("div", { className: "muted", textContent: `${title(s)}: ${value(s, d.metrics[s.id]?.latest)}` })) : [])),
-          ...(own ? [] : [el("span", { className: "num", textContent: value(shown, d.metrics[shown.id]?.latest) })]));
+            ...(shown ? [] : [el("div", { className: "muted", textContent: `${title(main(r))}: ${value(main(r), d.metrics[main(r).id]?.latest)}` })])),
+          el("span", { className: "num", textContent: shown ? value(shown, d.metrics[shown.id]?.latest) : String(outOf100(r.score, query)) }));
         row.setAttribute("aria-current", String(d.id === selected));
         return el("li", {}, row);
       })),
@@ -616,7 +618,7 @@ async function start() {
       return ids?.length ? [check(label((or ? listOr : list)(ids.map((id) => signals.get(id)!.label.toLowerCase()))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
     };
     const color = el("select", { onchange: () => { colorBy = color.value; render(); } },
-      new Option("Overall score", "score"), ...groups.map((g) => {
+      new Option(capital(scoreName()), "score"), ...groups.map((g) => {
         const group = el("optgroup", {}, ...g.signals.map((s) => new Option(title(s), s.id)));
         group.label = g.label;
         return group;

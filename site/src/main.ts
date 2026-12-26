@@ -238,8 +238,11 @@ async function start() {
     const tip = $("tooltip");
     const place = (point: { x: number; y: number }) => {
       tip.hidden = false;
-      tip.style.left = `${Math.min(point.x + 14, map.getContainer().clientWidth - 230)}px`;
-      tip.style.top = `${Math.min(point.y + 14, map.getContainer().clientHeight - 130)}px`;
+      // Beside the pointer, or on its other side where there's no room.
+      const { clientWidth, clientHeight } = map.getContainer();
+      const spot = (at: number, size: number, room: number) => (at + 14 + size <= room - 8 ? at + 14 : Math.max(8, Math.min(at - 14 - size, room - size - 8)));
+      tip.style.left = `${spot(point.x, tip.offsetWidth, clientWidth)}px`;
+      tip.style.top = `${spot(point.y, tip.offsetHeight, clientHeight)}px`;
       map.getCanvas().style.cursor = "pointer";
     };
     /** Shows the dots under the pointer, with a little slack for fingers. False when there are none. */
@@ -256,10 +259,11 @@ async function start() {
     map.on("mousemove", "fill", (e) => {
       const d = byId.get(String(e.features?.[0]?.id));
       if (!d || showDots(e.point, 1)) return;
-      const text = colorBy === "score" ? rankText(d.id) : value(signals.get(colorBy)!, d.metrics[colorBy]?.latest);
-      const result = colorBy === "score" ? results.find((r) => r.district.id === d.id) : undefined;
-      tip.replaceChildren(el("strong", { textContent: d.name }), ...badges(d), el("div", { textContent: text }),
-        ...(result ? [el("div", { className: "muted", textContent: reasons(result) })] : []));
+      const rank = results.findIndex((r) => r.district.id === d.id);
+      const text = colorBy !== "score" ? value(signals.get(colorBy)!, d.metrics[colorBy]?.latest) : rank < 0 ? "Not ranked" : rankText(d.id);
+      const points = colorBy !== "score" ? [] : rank < 0 ? whyNot(d).map(capital) : reasons(results[rank]!);
+      tip.replaceChildren(el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { textContent: text }),
+        ...(points.length ? [el("ul", { className: "muted" }, ...points.map((textContent) => el("li", { textContent })))] : []));
       place(e.point);
     });
     map.on("mouseleave", "fill", () => { tip.hidden = true; map.getCanvas().style.cursor = ""; });
@@ -268,13 +272,13 @@ async function start() {
 
   function rankText(id: string): string {
     const i = results.findIndex((r) => r.district.id === id);
-    if (i < 0) return whyNot(byId.get(id)!);
+    if (i < 0) return `Not ranked: ${whyNot(byId.get(id)!).join("; ")}`;
     return `Ranked ${i + 1} of ${results.length}`;
   }
 
   /** Why a district has no rank, naming every filter it fails. */
-  function whyNot(d: District): string {
-    if (matches(d, query, area)) return "Not ranked: some data is missing";
+  function whyNot(d: District): string[] {
+    if (matches(d, query, area)) return ["some data is missing"];
     const { ranges = [], markers = [] } = query.filters;
     const reasons: string[] = [];
     if (!inArea(d, query)) reasons.push(method === "region" ? `outside the ${manifest.regionLabel}` : `more than ${miles} miles from ${center.label}`);
@@ -293,18 +297,18 @@ async function start() {
       reasons.push(v == null ? `no data for ${s.label.toLowerCase()}` : `${s.label.toLowerCase()} is ${value(s, v)}, outside your filter`);
     }
     for (const id of markers) if (!d.markers.includes(id)) reasons.push(`not marked "${manifest.markers.find((m) => m.id === id)!.label}"`);
-    return `Not ranked: ${reasons.join("; ")}`;
+    return reasons;
   }
 
   /** What pushed this district up the list, in plain words. */
-  function reasons(r: Result): string {
+  function reasons(r: Result): string[] {
     // When nothing is about change, the values themselves say more than "higher" and "lower".
     if (r.contributions.every((c) => c.measure === "level")) {
       const shown = new Set([...r.contributions.map((c) => c.signal), ...halfFilters(preset.query)]);
-      return [...shown].map((id) => `${signals.get(id)!.label}: ${value(signals.get(id)!, r.district.metrics[id]?.latest)}`).join(". ");
+      return [...shown].map((id) => `${signals.get(id)!.label}: ${value(signals.get(id)!, r.district.metrics[id]?.latest)}`);
     }
     const parts = r.contributions.filter((c) => c.points > 0).sort((a, b) => b.points - a.points).map((c) => rewards(signals.get(c.signal)!, c));
-    return parts.length ? parts.join(". ") : "Nothing raises its score";
+    return parts.length ? parts : ["Nothing raises its score"];
   }
 
   /** Says what the colors mean, for whatever the map is showing right now. */

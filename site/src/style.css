@@ -115,7 +115,8 @@ ol button[aria-current="true"] { background: var(--warm); }
 .striped { background: repeating-linear-gradient(135deg, var(--muted) 0 1.5px, transparent 1.5px 4.5px); }
 .marked { border: 2px solid var(--mark); }
 .dot { flex: none; width: 11px; height: 11px; margin: 0 3.5px; border-radius: 50%; background: var(--dot); }
-#tooltip { position: absolute; z-index: 2; pointer-events: none; max-width: 230px; padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.4; }
+#tooltip { position: absolute; z-index: 2; pointer-events: none; width: max-content; max-width: min(290px, calc(100% - 16px)); padding: 8px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; line-height: 1.4; }
+#tooltip ul { margin-top: 4px; padding-left: 16px; list-style: disc; }
 #map .maplibregl-ctrl-top-right { top: 58px; right: 10px; }
 #map .maplibregl-ctrl-group { background: var(--surface); border-radius: 10px; box-shadow: var(--shadow); overflow: hidden; }
 #map .maplibregl-ctrl-attrib { background: var(--surface); color: var(--muted); font-size: 11px; line-height: 20px; }

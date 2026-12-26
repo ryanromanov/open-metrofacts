@@ -105,10 +105,10 @@
   ],
   "presets": [
     {
-      "id": "high-scores-lower-cost",
-      "label": "High scores, lower cost",
-      "summary": "Districts with test scores in the state's upper half, ranked by scores and monthly cost.",
-      "description": "We start with districts in the upper half of Pennsylvania for test scores, both in grades 3 to 8 and in high school. Then we rank them: half on those scores, and half on how low the estimated monthly cost is. That cost is a mortgage on the typical home plus property tax. This shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
+      "id": "metro-score",
+      "label": "Metro Score",
+      "summary": "Good test scores for a lower monthly cost. Only includes districts in the state's upper half for scores.",
+      "description": "The Metro Score is half test scores and half how low the estimated monthly cost is. It only covers districts in the upper half of Pennsylvania for test scores, both in grades 3 to 8 and in high school. The monthly cost is a mortgage on the typical home plus property tax. This shows where things stand today, not where they're heading. Test scores also reflect family income, so they don't show how well a school teaches.",
       "darkerMeans": "better scores for a lower monthly cost",
       "query": {
         "weights": [

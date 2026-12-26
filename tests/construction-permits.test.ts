@@ -43,7 +43,7 @@ test("keeps recent permits that weren't closed, and counts a renewed project onc
 
 test("a name that might be a person's becomes a plain label", () => {
   for (const [name, label] of [["Doe Subdivision", "Private subdivision"], ["Doe Farms 7 Lot Subdivision", "Private subdivision"], ["Doe & Roe Apartments", "Private apartments"], ["Doe Manor Townhomes", "Private townhomes"],
-    ["Doe Estates", "Private housing project"], ["White Farm Subdivision", "Private subdivision"], ["Doe Elm Street Subdivision", "Private subdivision"], ["Doe-Oak Estates", "Private housing project"]]) {
+    ["Doe Estates", "Private housing project"], ["Green Farm Subdivision", "Private subdivision"], ["Doe Elm Street Subdivision", "Private subdivision"], ["Doe-Oak Estates", "Private housing project"]]) {
     assert.equal(shownName(name!), label, name);
   }
   for (const name of ["Cedar Hill Estates", "Green Hills Estates", "Proposed Multi-Family Residential Community", "Mount Vernon Plan of Lots", "Smith Road Subdivision", "Planned Residential Development"]) assert.equal(shownName(name), name);
@@ -52,7 +52,7 @@ test("a name that might be a person's becomes a plain label", () => {
 test("house numbers go unless several homes share the address", () => {
   assert.equal(shownName("1515 Elm Road Subdivision"), "Elm Road Subdivision");
   assert.equal(shownName("17 Second St & 37 Oak Rd Subdivision"), "Second St & Oak Rd Subdivision");
-  assert.equal(shownName("201 N. 14th Street Residential Development"), "N. 14th Street Residential Development");
+  assert.equal(shownName("123 N. 99th Street Residential Development"), "N. 99th Street Residential Development");
   assert.equal(shownName("Residential Development at 6650 Elm Street"), "Residential Development at Elm Street");
-  for (const name of ["2509 Mill Road Townhomes", "401 & 433 Washington St Apts", "Oak Lane 5 Lot Residential Project"]) assert.equal(shownName(name), name);
+  for (const name of ["1234 Example Road Townhomes", "12 & 34 Example St Apts", "Oak Lane 5 Lot Residential Project"]) assert.equal(shownName(name), name);
 });

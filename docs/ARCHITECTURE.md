@@ -26,7 +26,7 @@ pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/*.json  ->  site/
 Sources that share a publisher's file format can share code in a folder beside `plugins/`, such as `pipeline/pennsylvania/`.
 
 ## Outside services
-The page loads its street map from OpenFreeMap (no key). If that fails, districts still draw on a plain background. The font, Lato, is served with the site.
+The page loads its street map from OpenFreeMap (no key). If that fails, districts still draw on a plain background. The font, Lato, is served with the site. `site/licenses.ts` fills `licenses.html` with the license of every package the site ships; a new one goes in its `SHIPPED` list, and the build stops if a license is missing.
 
 ## The look
 The map fills the screen and panels float over it; on narrow screens everything stacks. Every color is set once in `site/src/style.css`, for light and dark, and `main.ts` reads the map's colors from there, including the street map's. A preset's `summary` shows under its name, and its `description` is under "How this works". The large numbers for a chosen district are whatever the presets score or filter by, and each row in the list names the one with the most weight in that view.

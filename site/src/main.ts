@@ -155,7 +155,7 @@ async function start() {
     el("div", { className: "sources" }, ...manifest.sources.map((s) => el("p", {}, el("a", { href: s.url, textContent: s.name }), `, ${s.publisher}. ${s.notice ?? ""}`))),
     notes(),
     el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${manifest.built}.` }),
-    el("p", {}, `${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" })),
+    el("p", {}, `${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
   );
 
   function placeOf(id: string): Center {

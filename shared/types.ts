@@ -156,6 +156,8 @@ export interface Preset {
   /** A sentence or two shown under the view's name. The description says the rest. */
   summary: string;
   description: string;
+  /** What a district needs to be included, as bullets after the description. */
+  requirements?: string[];
   /** What the strong end of the map's colors means, for the legend. */
   darkerMeans: string;
   /** What this view's score is called. "Score" if left out. */
@@ -216,8 +218,6 @@ export interface Manifest {
   centers: Centers;
   /** All dollar amounts are in this year's dollars. */
   dollarYear: number;
-  /** Things people may expect that no source covers yet, shown on the page. Edit in config.json. */
-  notIncluded: string[];
   sources: Omit<SourceInfo, "signals" | "derived">[];
   signals: ManifestSignal[];
   /** Every signal appears in exactly one group. */

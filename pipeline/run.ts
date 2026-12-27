@@ -27,7 +27,6 @@ interface Config {
   dollarYear: number;
   plugins: Record<string, Record<string, unknown>>;
   groups: SignalGroup[];
-  notIncluded: string[];
   presets: Preset[];
   markers: MarkerDef[];
 }
@@ -120,7 +119,6 @@ const manifest: Manifest = {
   regionLabel: config.region.label,
   centers: config.centers,
   dollarYear: config.dollarYear,
-  notIncluded: config.notIncluded,
   sources: plugins.map(({ signals: _, derived: __, collect: ___, points: ____, ...info }) => info),
   signals,
   groups,

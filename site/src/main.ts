@@ -8,7 +8,7 @@ import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
 import { readAddress, writeAddress, type Place } from "./address.ts";
-import { changeText, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
+import { changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
 // Nothing in this file names a signal: everything comes from manifest.json, so new plugins just appear.
 
@@ -353,7 +353,8 @@ async function start() {
     const notice: string[] = [];
     if (cutoff()) {
       const near = districts.filter((d) => nearMiss(d, query, area)).length;
-      notice.push(`${near ? `${near === 1 ? "The striped one just misses: it's" : `${near} striped ones just miss: they're`} within 10 percentile points of a cutoff.` : ""}${(query.filters.lowerHalf ?? []).map((id) => ` For districts ${inWords()}, the cutoff for ${signals.get(id)!.label.toLowerCase()} is ${value(signals.get(id)!, areaCutoff(area, id))}.`).join("")} Click any district to see why it isn't ranked.`);
+      notice.push(near ? `${counted(near, "district")} (in stripes) just ${near === 1 ? "misses" : "miss"} the cutoff. Click any district to see why.` : "Click any district to see why it isn't ranked.");
+      for (const id of query.filters.lowerHalf ?? []) notice.push(`${signals.get(id)!.label} cutoff here: ${value(signals.get(id)!, areaCutoff(area, id))}.`);
     }
     if (levels.length < query.weights.length && unproven > 0) {
       notice.push(query.ignoreUncertain && levels.length
@@ -361,13 +362,13 @@ async function start() {
         : `For ${unproven} of ${n} districts, every change is within the margin of error, so the rank may be chance.`);
     }
     const missing = districts.filter((d) => matches(d, query, area)).length - n;
-    if (missing) notice.push(`${missing} ${missing === 1 ? "district isn't" : "districts aren't"} ranked or colored because some data is missing.`);
-    if (manifest.notIncluded.length) notice.push(`Not included yet: ${list(manifest.notIncluded)}.`);
+    if (missing) notice.push(`${counted(missing, "district")} ${missing === 1 ? "is missing data, so it isn't" : "are missing data, so they aren't"} ranked.`);
     $("method").replaceChildren(
       el("p", { textContent: preset.description }),
+      ...(preset.requirements ? [el("ul", { className: "bullets" }, ...preset.requirements.map((textContent) => el("li", { textContent })))] : []),
       el("h3", { textContent: query.scoreBy === "best" ? "What goes into the score: whichever ranks higher" : "What goes into the score" }),
       el("ul", {}, ...parts),
-      el("p", { textContent: `Scores go from 0 to 100, based on where a district ranks in ${manifest.state}. 50 is the middle, and 100 would be the best in the state on ${query.scoreBy === "best" ? "at least one of these" : "everything"}.` }),
+      el("p", { textContent: "Scores run from 0 to 100. 50 is the middle of the state." }),
       ...(notice.length ? [el("p", { textContent: notice.join(" ").trim() })] : []),
       ...markers().map((m) => el("p", {}, el("span", { className: "badge", textContent: m.label }), ` ${m.description}`)));
   }

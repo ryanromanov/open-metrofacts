@@ -75,6 +75,8 @@ option, optgroup { font-size: 16px; font-weight: 400; color: CanvasText; backgro
 #method h3 { margin-top: 12px; }
 #method ul { margin-bottom: 12px; }
 #method li { border-top: 1px solid var(--line); padding: 6px 0; }
+#method .bullets { padding-left: 18px; list-style: disc; }
+#method .bullets li { border: 0; padding: 2px 0; }
 .top, .head { display: flex; justify-content: space-between; gap: 12px; }
 
 label.field { display: grid; gap: 3px; font-size: 13.5px; color: var(--muted); }

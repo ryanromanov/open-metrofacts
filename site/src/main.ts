@@ -423,7 +423,9 @@ async function start() {
   function select(id: string | null, scroll = true) {
     selected = id;
     render();
-    if (id && scroll) $("detail").scrollIntoView({ block: "nearest" });
+    // A card taller than the screen would otherwise line up with its bottom edge, hiding the name.
+    const box = $("detail");
+    if (id && scroll) box.scrollIntoView({ block: box.offsetHeight > innerHeight ? "start" : "nearest" });
   }
 
   function renderDetail() {
@@ -437,7 +439,9 @@ async function start() {
       .map((c) => c.ignored ? "The change isn't counted in the score."
         : `The ${c.measure === "level" ? "current value" : "change"} ${c.points < 0 ? "lowers" : "raises"} the score by ${plural(Math.round(Math.abs(pointsOf100(c.points, query))), "point")}.`)
       .join(" ");
-    const open = box.querySelector("details.all")?.hasAttribute("open") ?? false;
+    // The list stays open when the settings change, but a new district starts with it closed.
+    const open = box.dataset.district === d.id && (box.querySelector("details.all")?.hasAttribute("open") ?? false);
+    box.dataset.district = d.id;
     const all = el("details", { className: "all", open }, el("summary", { textContent: `See all ${manifest.signals.length} measures` }),
       ...groups.flatMap((g) => [el("h3", { className: "group", textContent: g.label }), ...g.signals.map((s) => {
         const m = d.metrics[s.id]!;

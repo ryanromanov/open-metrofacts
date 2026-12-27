@@ -104,7 +104,7 @@
       "label": "Metro Score",
       "scoreName": "Metro Score",
       "summary": "Good test scores for a lower monthly cost. Only includes districts in the state's upper half for scores.",
-      "description": "Only includes districts in Pennsylvania's upper half for test scores. Monthly cost is a mortgage on a typical home plus property tax.",
+      "description": "The Metro Score combines monthly housing costs, test scores in grades 3 to 8, and high school proficiency. It excludes districts in the bottom half of the state for either set of scores. The idea is to show you where to find a decent school district for a good price.",
       "darkerMeans": "better scores for a lower monthly cost",
       "query": {
         "weights": [

@@ -30,12 +30,14 @@ function licenseText(name: string): string {
   return section;
 }
 
-const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** Fills in licenses.html. */
-export const licensesPage = (): Plugin => ({
-  name: "licenses-page",
+/** Fills in names from config.json on every page, and the list on licenses.html. */
+export const fillPages = (): Plugin => ({
+  name: "fill-pages",
   transformIndexHtml: (html) => html
     .replaceAll("%SITE%", () => escape(config.displayName))
+    .replaceAll("%STATE%", () => escape(config.state.name))
+    .replaceAll("%REGION%", () => escape(config.region.label))
     .replace("<!-- licenses -->", () => licenses().map((l) => `<details><summary>${escape(l.name)} ${l.version}</summary><pre>${escape(l.text)}</pre></details>`).join("\n      ")),
 });

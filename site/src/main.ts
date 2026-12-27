@@ -127,7 +127,6 @@ async function start() {
   /** What "the lower half" is measured against, for the area on screen. */
   let area = areaValues(districts, query);
 
-  document.title = manifest.displayName;
   $("logo").textContent = manifest.displayName;
   const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(manifest.regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
   $("nav").append(other(), el("a", { href: "./data.html", textContent: "Get the data" }));

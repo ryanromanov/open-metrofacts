@@ -35,9 +35,9 @@ const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "
 /** Fills in names from config.json on every page and the list on licenses.html, and adds the picture for shared links. */
 export const fillPages = (): Plugin => ({
   name: "fill-pages",
-  // Needs a fixed name and a full address, which is how other sites and apps read it.
+  // These need fixed names: apps read the picture by its full address, and some browsers ask for /favicon.ico whatever the page says.
   generateBundle() {
-    this.emitFile({ type: "asset", fileName: "preview.png", source: readFileSync(new URL("images/preview.png", import.meta.url)) });
+    for (const fileName of ["preview.png", "favicon.ico"]) this.emitFile({ type: "asset", fileName, source: readFileSync(new URL(`images/${fileName}`, import.meta.url)) });
   },
   transformIndexHtml: (html) => html
     .replaceAll("%SITE%", () => escape(config.displayName))

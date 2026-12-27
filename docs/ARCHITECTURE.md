@@ -33,6 +33,8 @@ The map fills the screen and panels float over it; on narrow screens everything 
 
 Scores show as 0 to 100 (`outOf100` in `shared/query.ts`): the weighted average of where a district ranks in the state on each signal, so 50 is the middle. This is exact only for weights on levels, which are ranks; a weight on a change is not.
 
+`site/images` has the tab icon, the phone home-screen icon and `preview.png`, the picture for shared links. The picture is a snapshot of the map, so it needs remaking if scores change a lot.
+
 ## Two ways to choose an area
 The same data, scores and code (`site/src/main.ts`), on two separate pages. Each links to the other at the top.
 - **By region** (`region.html`): the fixed counties in `config.json` → `region`, or the whole state. `filters.regionOnly` in a query, `inRegion` on a district.

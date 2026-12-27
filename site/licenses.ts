@@ -32,11 +32,16 @@ function licenseText(name: string): string {
 
 const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** Fills in names from config.json on every page, and the list on licenses.html. */
+/** Fills in names from config.json on every page and the list on licenses.html, and adds the picture for shared links. */
 export const fillPages = (): Plugin => ({
   name: "fill-pages",
+  // Needs a fixed name and a full address, which is how other sites and apps read it.
+  generateBundle() {
+    this.emitFile({ type: "asset", fileName: "preview.png", source: readFileSync(new URL("images/preview.png", import.meta.url)) });
+  },
   transformIndexHtml: (html) => html
     .replaceAll("%SITE%", () => escape(config.displayName))
+    .replaceAll("%ADDRESS%", () => escape(config.address))
     .replaceAll("%STATE%", () => escape(config.state.name))
     .replaceAll("%REGION%", () => escape(config.region.label))
     .replace("<!-- licenses -->", () => licenses().map((l) => `<details><summary>${escape(l.name)} ${l.version}</summary><pre>${escape(l.text)}</pre></details>`).join("\n      ")),

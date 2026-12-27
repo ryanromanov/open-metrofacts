@@ -1,5 +1,6 @@
 {
   "displayName": "Metrofacts",
+  "address": "https://metrofacts.com",
   "sourceCode": "https://github.com/ryanromanov/open-metrofacts",
   "state": {
     "fips": "42",

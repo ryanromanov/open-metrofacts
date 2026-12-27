@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import type { MapPoint } from "../../../shared/types.ts";
 import { download } from "../../core/download.ts";
 import type { PluginContext, SourcePlugin } from "../../core/plugin.ts";
-import { housingProjects, isoDate, parseLine, type Facility, type Permit } from "./projects.ts";
+import { housingProjects, isoDate, parseLine, type Facility, type Permit } from "../../housing/projects.ts";
 
 const URL = "https://echo.epa.gov/files/echodownloads/npdes_downloads.zip";
 
@@ -64,7 +64,7 @@ export default {
   url: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary",
   license: "Public domain",
   cadence: "weekly",
-  states: ["42"], // Ohio, for one, doesn't report these to the EPA
+  states: ["42"], // Ohio doesn't report these to the EPA; see oh-construction-permits
   geoLevel: "point",
   signals: [],
   collect: async () => [],

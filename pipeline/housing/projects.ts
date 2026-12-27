@@ -1,5 +1,5 @@
 /** Picks likely housing projects out of construction stormwater permits, by project name. */
-import type { MapPoint } from "../../../shared/types.ts";
+import type { MapPoint } from "../../shared/types.ts";
 import { shownName } from "./names.ts";
 
 /** One line of comma-separated text with optional quotes. */
@@ -22,9 +22,9 @@ const CERTAIN = /\bRESIDENTIAL (LAND )?(DEVELOPMENT|SUBDIVISION)\b/;
 /** Usually means homes, unless another word says otherwise. Allows for misspellings. */
 const LIKELY = /\b(TOWN ?HO(ME|USE)S?|APP?ART[A-Z]*|APTS?|PLAN OF LOTS|PRD|CONDO(MINIUM)?S?|(MULTI|SINGLE)[- ]FAMILY|RESIDENTIAL|DWELLINGS|HOUSING|MOBILE HOMES?|SU(BD|DB)IV[A-Z]*|HOMES(?!,? (INC|LLC|LP|CO)\b)|VILLAS?|(?<!REAL )ESTATES?|MANOR|RESIDENCES? (AT|OF)|(SENIOR|THE) RESIDENCES|LOFTS|COTTAGES)\b/;
 /** Not homes, or homes people don't buy or rent on the open market. */
-const OTHER = /\b(PIPE ?LINES?|SEWERS?|SEWAGE|WATER ?LINES?|WATER MAIN|MAINS?|GAS|WELL|PUMP|TANK|INTERCEPTOR|SCHOOL|SCH|ELEMENTARY|ACADEMY|COLLEGE|UNIVERSITY|CAMPUS|STUDENT|DORMITORY|CHURCH|TEMPLE|CEMETERY|MALL|STORE|RETAIL|SHOPPING|PLAZA|OFFICE|HOTEL|INN|RESTAURANT|BANK|COMMERCIAL|INDUSTRIAL|BUSINESS|COMMERCE|CORPORATE|WAREHOUSE|STORAGE|DISTRIBUTION|LOGISTICS|SOLAR|SUBSTATION|TRANSMISSION|FILL|BORROW|BRIDGE|TRAIL|FIELD|STADIUM|PLAYGROUND|CARE|NURSING|ASSISTED|HOSPITAL|MEDICAL|HEALTH|REHAB(ILITATION)?|DEMOLITION|DEMO|FARM OPERATION|POULTRY|BARNS?|DAIRY|AGRICULTURAL|GOLF|FUNERAL|LANDSLIDE|SLOPE|STORMWATER|BASIN|POND|STREAM|RESTORATION|PARKING|PAVING|ROOF|MAINTENANCE|DOLLAR GENERAL|SHEETZ|WAWA|LANDFILL|CORRECTIONAL|GROUP HOME|SANI SEW|SEW|DRIVE-THRU|LAYDOWN|CAMP|WINERY|VINEYARDS?)\b/;
+const OTHER = /\b(PIPE ?LINES?|SEWERS?|SEWAGE|WATER ?LINES?|WATER MAIN|MAINS?|GAS|WELL|PUMP|TANK|INTERCEPTOR|SCHOOL|SCH|ELEMENTARY|ACADEMY|COLLEGE|UNIVERSITY|CAMPUS|STUDENT|DORMITORY|CHURCH|TEMPLE|CEMETERY|MALL|STORE|RETAIL|SHOPPING|PLAZA|OFFICE|HOTEL|INN|RESTAURANT|BANK|COMMERCIAL|INDUSTRIAL|BUSINESS|COMMERCE|CORPORATE|WAREHOUSE|STORAGE|DISTRIBUTION|LOGISTICS|SOLAR|SUBSTATION|TRANSMISSION|FILL|BORROW|BRIDGE|TRAIL|FIELD|STADIUM|PLAYGROUND|CARE|NURSING|ASSISTED|HOSPITAL|MEDICAL|HEALTH|REHAB(ILITATION)?|DEMOLITION|DEMO|FARM OPERATION|POULTRY|BARNS?|DAIRY|AGRICULTURAL|GOLF|FUNERAL|LANDSLIDE|SLOPE|STORMWATER|BASIN|POND|STREAM|RESTORATION|WWTP|MARRIOTT|HANGAR|SIDEWALK|PARKING|PAVING|ROOF|MAINTENANCE|DOLLAR GENERAL|SHEETZ|WAWA|LANDFILL|CORRECTIONAL|GROUP HOME|SANI SEW|SEW|DRIVE-THRU|LAYDOWN|CAMP|WINERY|VINEYARDS?)\b/;
 /** One household's house. Never shown: these names often identify private people. */
-const ONE_HOUSE = /\bRES\b|\bRESIDENCE\b(?! AT\b)|\bHOME ?SITE\b|\bSINGLE[- ]FAMILY (RESIDEN(CE|TIAL)|HOME|HOUSE|DWELLING|LOT)\b(?!.*\b(SUBDIV|DEVELOPMENT|PLAN|LOTS|HOMES|PRD))|\b(PRIVATE|NEW|PROPOSED) (HOME|HOUSE|DWELLING|RESIDENCE)\b|\b(DRIVEWAY|GARAGE|POOL|ADDITION)\b/;
+const ONE_HOUSE = /^RESIDENTIAL HOME$|\bRES\b|\bRESIDENCE\b(?! AT\b)|\bHOME ?SITE\b|\bSINGLE[- ]FAMILY (RESIDEN(CE|TIAL)|HOME|HOUSE|DWELLING|LOT)\b(?!.*\b(SUBDIV|DEVELOPMENT|PLAN|LOTS|HOMES|PRD))|\b(PRIVATE|NEW|PROPOSED) (HOME|HOUSE|DWELLING|RESIDENCE)\b|\b(DRIVEWAY|GARAGE|POOL|ADDITION)\b/;
 
 /** A person's name as a project name, or a split of one owner's land. The first names are common ones; the check can't be complete. */
 const PERSON = new RegExp([
@@ -57,8 +57,8 @@ const KEEP_STATUS = new Set(["EFF", "ADC", "EXP"]);
 
 export const isoDate = (us: string): string => (/^\d\d\/\d\d\/\d{4}$/.test(us) ? `${us.slice(6)}-${us.slice(0, 2)}-${us.slice(3, 5)}` : "");
 
-/** Likely housing projects first permitted in the last few years of the file, oldest first. */
-export function housingProjects(permits: Permit[], facilities: Facility[], years: number): MapPoint[] {
+/** Likely housing projects first permitted in the last few years of the file, oldest first. `places` adds words that names may show. */
+export function housingProjects(permits: Permit[], facilities: Facility[], years: number, places?: Set<string>): MapPoint[] {
   const latest = new Map<string, Permit>();
   for (const p of permits) if (p.version >= (latest.get(p.id)?.version ?? -1)) latest.set(p.id, p);
   const newest = permits.reduce((a, p) => (p.issued > a ? p.issued : a), "");
@@ -75,5 +75,5 @@ export function housingProjects(permits: Permit[], facilities: Facility[], years
     if (!same.some((s) => Math.abs(s.lat - p.lat) < 0.02 && Math.abs(s.lon - p.lon) < 0.02)) kept.set(p.name, [...same, p]);
   }
   // Names are swapped last, so two projects that end up with the same plain label both stay.
-  return [...kept.values()].flat().filter((p) => p.date >= from).map((p) => ({ ...p, name: shownName(p.name) })).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
+  return [...kept.values()].flat().filter((p) => p.date >= from).map((p) => ({ ...p, name: shownName(p.name, places) })).sort((a, b) => a.date.localeCompare(b.date) || a.name.localeCompare(b.name));
 }

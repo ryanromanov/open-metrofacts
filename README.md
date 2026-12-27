@@ -16,7 +16,7 @@ npm test
 npm run build        # typecheck and write the static site to dist/
 ```
 
-The first run downloads about 1 GB. Ohio's test scores can't be fetched automatically: the pipeline stops and says which files to save, and where. To build without Ohio, take it out of `states` in `config.json`, which also holds the cities to search around, and how each view is scored.
+The first run downloads about 1 GB. Ohio's school files can't be fetched automatically: the pipeline stops and says which files to save, and where. To build without Ohio, take it out of `states` in `config.json`, which also holds the cities to search around, and how each view is scored.
 
 To add a data source, see "Adding a source" in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 

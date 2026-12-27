@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { shownName } from "../pipeline/plugins/epa-construction-permits/names.ts";
-import { housingProjects, isHousing, parseLine, tidyName, type Facility, type Permit } from "../pipeline/plugins/epa-construction-permits/projects.ts";
+import { shownName } from "../pipeline/housing/names.ts";
+import { housingProjects, isHousing, parseLine, tidyName, type Facility, type Permit } from "../pipeline/housing/projects.ts";
 
 test("reads quoted lines with commas, quotes and empty fields", () => {
   assert.deepEqual(parseLine('"PAC1","SMITH, ""AL"" LLC",,"3"'), ["PAC1", 'SMITH, "AL" LLC', "", "3"]);

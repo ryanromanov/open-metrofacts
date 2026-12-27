@@ -3,7 +3,7 @@
  * shown only if every word in it is an ordinary word, a place or part of a street name.
  */
 
-const words = (list: string): Set<string> => new Set(list.trim().split(/\s+/));
+export const words = (list: string): Set<string> => new Set(list.trim().split(/\s+/));
 
 /** Say what a project is, not whose. */
 const KIND = words(`
@@ -44,9 +44,9 @@ function plainLabel(name: string): string {
   return "Private housing project";
 }
 
-function mayBePersonal(name: string): boolean {
+function mayBePersonal(name: string, places: Set<string>): boolean {
   const own = (name.replace(/-/g, " ").replace(STREET_NAME, " STREET_NAME ").match(/[A-Z_][A-Z_']*/g) ?? []).filter((w) => !KIND.has(w));
-  if (own.some((w) => w !== "STREET_NAME" && !KNOWN.has(w) && !EITHER.has(w))) return true;
+  if (own.some((w) => w !== "STREET_NAME" && !KNOWN.has(w) && !places.has(w) && !EITHER.has(w))) return true;
   return own.length > 0 && own.every((w) => EITHER.has(w));
 }
 
@@ -55,9 +55,9 @@ function withoutHouseNumbers(name: string): string {
   return name.replace(/(^|\bAT |& )\d+(?: ?[&-] ?\d+)* (?=[A-Z0-9])(?!LLC\b|LOTS?\b)/gi, "$1");
 }
 
-/** The name to show, given a tidied one. */
-export function shownName(tidied: string): string {
+/** The name to show, given a tidied one. `places` adds another state's words to the ones allowed. */
+export function shownName(tidied: string, places: Set<string> = new Set()): string {
   const name = tidied.toUpperCase();
-  if (mayBePersonal(name)) return plainLabel(name);
+  if (mayBePersonal(name, places)) return plainLabel(name);
   return SHARED.test(name) ? tidied : withoutHouseNumbers(tidied);
 }

@@ -15,6 +15,8 @@ The pipeline downloads these from their publishers. No data is stored in this re
 | Construction stormwater permits | U.S. Environmental Protection Agency, [ICIS-NPDES](https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary) | Public domain under the [EPA data license](https://edg.epa.gov/EPA_Data_License.html) |
 | Pennsylvania test scores | Pennsylvania Department of Education, [assessment reporting](https://www.pa.gov/agencies/education/data-and-reporting/assessment-reporting) | Copyright Commonwealth of Pennsylvania |
 | Ohio test scores | Ohio Department of Education and Workforce, [School Report Cards](https://reportcard.education.ohio.gov/download), "District Achievement Ratings" | [Not to be sold or otherwise distributed for profit](https://education.ohio.gov/Miscellaneous/Privacy) |
+| Ohio graduation, growth, college-going, advanced courses, teachers, absence and enrollment | Ohio Department of Education and Workforce, [School Report Cards](https://reportcard.education.ohio.gov/download), district files | [Not to be sold or otherwise distributed for profit](https://education.ohio.gov/Miscellaneous/Privacy) |
+| Ohio construction stormwater permits | Ohio EPA, Division of Surface Water, [NPDES permit map](https://geo.epa.ohio.gov/arcgis/rest/services/SurfaceWater/NPDES/MapServer) | Free to use with credit to Ohio EPA, Division of Surface Water |
 | Graduation rates | Pennsylvania Department of Education, [high school graduation](https://www.pa.gov/agencies/education/data-and-reporting/high-school-graduation) | Copyright Commonwealth of Pennsylvania |
 | Teacher pay, experience and turnover | Pennsylvania Department of Education, [professional and support personnel](https://www.pa.gov/agencies/education/data-and-reporting/school-staff/professional-and-support-personnel) | Copyright Commonwealth of Pennsylvania |
 | Student growth, college-going and advanced courses | Pennsylvania Department of Education, [Future Ready PA Index](https://futurereadypa.org/Home/DataFiles) | Copyright Commonwealth of Pennsylvania |
@@ -26,8 +28,12 @@ The street map comes from [OpenFreeMap](https://openfreemap.org/), with data fro
 ## Good to know
 - Published margins of error are at 90% confidence.
 - Pennsylvania's test files for 2016 and 2021-2024 leave out many high school students, so those years aren't used. No state tests were given in 2020.
-- Ohio's score files have to be saved by hand as `data/raw/oh-test-scores/<spring year>.xlsx`, because the page makes a new link for each visit. They have no student counts, so every test weighs the same. Grade 8 math is left out, because strong students take the algebra test instead.
-- Ohio has no building permit figures here, because many of its counties report all their townships as one total. The EPA has no construction permits from Ohio, so it has no dots either.
+- Ohio's report card files have to be saved by hand, because the page makes a new link for each visit. The pipeline says which file to save and where. The score files have no student counts, so every test weighs the same. Grade 8 math is left out, because strong students take the algebra test instead.
+- Ohio has no building permit figures here, because many of its counties report all their townships as one total. The EPA has no construction permits from Ohio either, so its dots come from the state's own map.
+- Ohio marks nine districts whose 2026 test results are under review or were thrown out at some schools: Bellaire, Cincinnati, Cleveland, Columbus, Dawson-Bryant, Indian Creek, Newark, Newton Falls and Steubenville.
+- Ohio's growth score, college-going, AP and college-credit measures aren't defined the way Pennsylvania's are, so don't compare them between states. Teacher turnover by district isn't published.
+- Ohio's teacher experience is left out for Cincinnati and Minerva, where the reported averages can't be right.
+- Ohio construction permits are renewed under the same number with a new letter. Each project is dated by its first permit. The map also lists contact people and phone numbers, which the pipeline never requests.
 - Michigan hasn't published recent jobs by workplace, so jobs there aren't counted for Ohio districts near the line.
 - Likely housing projects are picked from permits by name alone, so many are missing. The pipeline leaves out projects that look like one household's home, replaces names that might be a private person's with a plain label, drops house numbers unless the project is clearly shared housing, and never keeps permit holders' names.
 - Pennsylvania also publishes files that name individual teachers. The pipeline doesn't use them.

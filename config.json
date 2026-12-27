@@ -119,6 +119,7 @@
         "teacher_pay",
         "teacher_experience",
         "teacher_turnover",
+        "chronic_absence",
         "enrollment"
       ]
     },
@@ -130,6 +131,7 @@
         "property_tax_bill",
         "homeownership",
         "homes_added_2010s",
+        "homes_added_2020s",
         "new_homes_rate",
         "new_home_investment",
         "new_house_cost"

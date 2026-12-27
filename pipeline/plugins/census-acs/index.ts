@@ -25,6 +25,7 @@ const COLUMNS = [
 ];
 
 // Homes by decade built. Columns mean different decades in surveys before 2021, so only the latest is read.
+const BUILT_2020S = "B25034_002";
 const BUILT_2010S = "B25034_003";
 const BUILT_EARLIER = ["004", "005", "006", "007", "008", "009", "010", "011"].map((n) => `B25034_${n}`);
 
@@ -84,14 +85,16 @@ async function collect({ state, options, rawDir, force }: PluginContext): Promis
   }
 
   if (latest < 2021 || latest > 2029) throw new Error("check which decades the B25034 columns cover before using this survey year");
-  const built = [BUILT_2010S, ...BUILT_EARLIER];
+  const built = [BUILT_2020S, BUILT_2010S, ...BUILT_EARLIER];
   const homes = [
-    ...await load(latest, "built_districts", `for=school%20district%20(unified):*&in=state:${state.fips}`, built),
-    ...await load(latest, "built_state", `for=state:${state.fips}`, built),
+    ...await load(latest, "decades_districts", `for=school%20district%20(unified):*&in=state:${state.fips}`, built),
+    ...await load(latest, "decades_state", `for=state:${state.fips}`, built),
   ];
   for (const [geo, row] of homes) {
-    const growth = per(row[BUILT_2010S]!, sum(BUILT_EARLIER.map((c) => row[c]!)));
-    out.push({ geoId: geo === state.fips ? STATE : geo, signal: "homes_added_2010s", period: String(latest), ...growth });
+    const geoId = geo === state.fips ? STATE : geo;
+    const before2010 = BUILT_EARLIER.map((c) => row[c]!);
+    out.push({ geoId, signal: "homes_added_2010s", period: String(latest), ...per(row[BUILT_2010S]!, sum(before2010)) });
+    out.push({ geoId, signal: "homes_added_2020s", period: String(latest), ...per(row[BUILT_2020S]!, sum([row[BUILT_2010S]!, ...before2010])) });
   }
   return out;
 }
@@ -169,6 +172,12 @@ export default {
       id: "homes_added_2010s",
       label: "Homes added in the 2010s",
       description: "Homes built from 2010 to 2019, compared with the number already standing. 5% means 5 new homes for every 100 older ones.",
+      unit: "share",
+    },
+    {
+      id: "homes_added_2020s",
+      label: "Homes added since 2020",
+      description: "Homes built in 2020 or later, compared with the number already standing. It comes from a survey taken from 2020 to 2024, so the newest homes are undercounted, and figures for small districts are rough. Use it as a hint, not a ranking.",
       unit: "share",
     },
     {

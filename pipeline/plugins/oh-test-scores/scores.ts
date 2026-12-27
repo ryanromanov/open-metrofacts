@@ -1,12 +1,10 @@
 import type { Observation } from "../../../shared/types.ts";
 import { STATE } from "../../../shared/types.ts";
+import { irn } from "../../ohio/files.ts";
 
 /** Grade 8 math is left out: strong students take the algebra test instead, so its results miss them. */
 export const GRADES_3_TO_8 = ["3rd", "4th", "5th", "6th", "7th", "8th"].flatMap((g) => [...(g === "8th" ? [] : [`${g} Grade Math`]), `${g} Grade (Reading|English Language Arts)`]);
 export const HIGH_SCHOOL = ["(HS|High School) Algebra I", "(HS|High School) English II"];
-
-/** Ohio's own district number, which some files write without its leading zeros. */
-export const irn = (v: string | null | undefined): string => (v ?? "").replace(/\D/g, "").padStart(6, "0");
 
 /**
  * Average share proficient over several tests, for each district and the state. The file gives no student counts, so every

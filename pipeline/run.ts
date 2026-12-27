@@ -115,7 +115,8 @@ async function buildState(state: StateConfig): Promise<void> {
   const collected: SignalDef[] = plugins.flatMap((p) => p.signals);
   const dollarSignals = new Set(collected.filter((s) => s.unit === "usd").map((s) => s.id));
   const dollarYears = observations.filter((o) => dollarSignals.has(o.signal)).map((o) => Number(o.period.slice(0, 4)));
-  const cpi = await loadPriceIndex(dollarYears.reduce((a, b) => Math.min(a, b), config.dollarYear), config.dollarYear, `${RAW}/inflation`, args.force);
+  const span = [Math.min, Math.max].map((of) => dollarYears.reduce((a, b) => of(a, b), config.dollarYear));
+  const cpi = await loadPriceIndex(span[0]!, span[1]!, `${RAW}/inflation`, args.force);
   observations = constantDollars(observations, collected, cpi, config.dollarYear);
   observations = sumYears(observations, collected);
   const derived: DerivedDef[] = plugins.flatMap((p) => p.derived ?? []);

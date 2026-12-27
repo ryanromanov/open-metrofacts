@@ -42,7 +42,7 @@ export const fillPages = (): Plugin => ({
   transformIndexHtml: (html) => html
     .replaceAll("%SITE%", () => escape(config.displayName))
     .replaceAll("%ADDRESS%", () => escape(config.address))
-    .replaceAll("%STATE%", () => escape(config.state.name))
-    .replaceAll("%REGION%", () => escape(config.region.label))
+    .replaceAll("%STATE%", () => escape(new Intl.ListFormat("en").format(config.states.map((s) => s.name))))
+    .replaceAll("%REGION%", () => escape(config.states.find((s) => "region" in s)?.region?.label ?? ""))
     .replace("<!-- licenses -->", () => licenses().map((l) => `<details><summary>${escape(l.name)} ${l.version}</summary><pre>${escape(l.text)}</pre></details>`).join("\n      ")),
 });

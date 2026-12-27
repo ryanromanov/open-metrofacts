@@ -25,6 +25,8 @@ export default {
   url: "https://www.census.gov/construction/bps/",
   license: "Public domain",
   cadence: "yearly",
+  // Many Ohio counties report all their townships as one total, so most districts there would have no figure.
+  states: ["42"],
   geoLevel: "municipality",
   signals: [
     { id: "permitted_homes", label: "Homes permitted", unit: "count", ...hidden },

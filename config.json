@@ -2,31 +2,90 @@
   "displayName": "Metrofacts",
   "address": "https://metrofacts.com",
   "sourceCode": "https://github.com/ryanromanov/open-metrofacts",
-  "state": {
-    "fips": "42",
-    "abbr": "PA",
-    "name": "Pennsylvania"
-  },
-  "region": {
-    "label": "Pittsburgh region",
-    "countyFips": [
-      "42003",
-      "42005",
-      "42007",
-      "42019",
-      "42125",
-      "42129"
-    ]
-  },
-  "centers": {
-    "places": [
-      { "id": "pittsburgh", "label": "Pittsburgh", "lat": 40.4406, "lon": -79.9959 },
-      { "id": "philadelphia", "label": "Philadelphia", "lat": 39.9526, "lon": -75.1652 },
-      { "id": "harrisburg", "label": "Harrisburg", "lat": 40.2732, "lon": -76.8867 }
-    ],
-    "distances": [10, 20, 30, 40, 50],
-    "miles": 40
-  },
+  "states": [
+    {
+      "fips": "42",
+      "abbr": "PA",
+      "name": "Pennsylvania",
+      "region": {
+        "label": "Pittsburgh region",
+        "countyFips": [
+          "42003",
+          "42005",
+          "42007",
+          "42019",
+          "42125",
+          "42129"
+        ]
+      },
+      "cities": [
+        { "id": "pittsburgh", "label": "Pittsburgh", "lat": 40.4406, "lon": -79.9959 },
+        { "id": "philadelphia", "label": "Philadelphia", "lat": 39.9526, "lon": -75.1652 },
+        { "id": "harrisburg", "label": "Harrisburg", "lat": 40.2732, "lon": -76.8867 }
+      ],
+      "plugins": {
+        "census-permits": {
+          "region": {
+            "folder": "Northeast Region",
+            "prefix": "ne"
+          }
+        },
+        "census-jobs": {
+          "nearby": ["PA", "OH", "WV", "MD", "DE", "NJ", "NY"]
+        }
+      }
+    },
+    {
+      "fips": "39",
+      "abbr": "OH",
+      "name": "Ohio",
+      "cities": [
+        { "id": "cleveland", "label": "Cleveland", "lat": 41.4993, "lon": -81.6944 },
+        { "id": "columbus", "label": "Columbus", "lat": 39.9612, "lon": -82.9988 },
+        { "id": "cincinnati", "label": "Cincinnati", "lat": 39.1031, "lon": -84.512 }
+      ],
+      "plugins": {
+        "census-jobs": {
+          "nearby": ["OH", "PA", "WV", "KY", "IN"]
+        }
+      },
+      "presets": {
+        "could-be-next": {
+          "summary": "Cheaper areas with lower test scores, but more homes built in the 2010s.",
+          "requirements": [
+            "Home values in the lower half of the area you're searching",
+            "At least one test score in the state's lower half",
+            "More homes built in the 2010s than most of the state"
+          ],
+          "darkerMeans": "more homes added",
+          "query": {
+            "weights": [
+              {
+                "signal": "homes_added_2010s",
+                "measure": "level",
+                "weight": 1
+              }
+            ],
+            "filters": {
+              "upperHalf": [
+                "homes_added_2010s"
+              ],
+              "lowerHalf": [
+                "median_home_value"
+              ],
+              "notAllUpperHalf": [
+                "pct_grade_level",
+                "pct_high_school_proficient"
+              ]
+            },
+            "ignoreUncertain": true
+          }
+        }
+      }
+    }
+  ],
+  "distances": [10, 20, 30, 40, 50],
+  "miles": 40,
   "boundaries": {
     "tigerYear": 2024
   },
@@ -40,10 +99,6 @@
       ]
     },
     "census-permits": {
-      "region": {
-        "folder": "Northeast Region",
-        "prefix": "ne"
-      },
       "years": [
         2010,
         2024

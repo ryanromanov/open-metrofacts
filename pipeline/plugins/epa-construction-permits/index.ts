@@ -64,6 +64,7 @@ export default {
   url: "https://echo.epa.gov/tools/data-downloads/icis-npdes-download-summary",
   license: "Public domain",
   cadence: "weekly",
+  states: ["42"], // Ohio, for one, doesn't report these to the EPA
   geoLevel: "point",
   signals: [],
   collect: async () => [],

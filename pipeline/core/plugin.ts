@@ -5,7 +5,7 @@ import type { Home } from "./homes.ts";
 
 export interface PluginContext {
   state: { fips: string; abbr: string };
-  /** This plugin's entry under "plugins" in config.json. */
+  /** This plugin's entry under "plugins" in config.json, plus the one under the state's own "plugins". */
   options: Record<string, unknown>;
   /** This plugin's own download folder. */
   rawDir: string;
@@ -20,6 +20,8 @@ export interface PluginContext {
 }
 
 export interface SourcePlugin extends SourceInfo {
+  /** Census codes of the states this source covers. Every state if left out. */
+  states?: string[];
   /** Fetch, parse and return observations. Derived numbers (change, scores) are the core's job. */
   collect(ctx: PluginContext): Promise<Observation[]>;
   /** Named places to draw as dots, for sources that list them. The core finds each one's district. */
@@ -28,7 +30,7 @@ export interface SourcePlugin extends SourceInfo {
 
 const PLUGIN_DIR = new URL("../plugins/", import.meta.url);
 
-/** Every folder in pipeline/plugins/ with an index.ts default export is a plugin. */
+/** Every folder in pipeline/plugins/ with an index.ts default export is a plugin. Two may share a signal only if they cover different states. */
 export async function loadPlugins(): Promise<SourcePlugin[]> {
   const entries = await readdir(PLUGIN_DIR, { withFileTypes: true });
   const plugins: SourcePlugin[] = [];
@@ -37,7 +39,6 @@ export async function loadPlugins(): Promise<SourcePlugin[]> {
     if (mod.default?.id !== dir) throw new Error(`plugin folder "${dir}" must export a plugin with id "${dir}"`);
     plugins.push(mod.default);
   }
-  checkSignalIds(plugins);
   return plugins;
 }
 

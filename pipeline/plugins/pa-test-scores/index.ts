@@ -78,6 +78,7 @@ export default {
   license: LICENSE,
   notice: NOTICE,
   cadence: "yearly",
+  states: ["42"],
   geoLevel: "district",
   signals: [
     {

@@ -1,10 +1,13 @@
-import type { Manifest } from "../../shared/types.ts";
+import type { Manifest, Site } from "../../shared/types.ts";
 import { el, json } from "./dom.ts";
 
 // The sources behind the site, grouped by who publishes them.
 const box = document.getElementById("publishers")!;
 try {
-  const { sources } = await json<Manifest>("manifest.json");
+  const { states } = await json<Site>("site.json");
+  const manifests = await Promise.all(states.map((s) => json<Manifest>(`${s.id}/manifest.json`)));
+  // Most sources cover every state, so each is listed once.
+  const sources = new Map(manifests.flatMap((m) => m.sources).map((s) => [s.id, s])).values();
   for (const [publisher, theirs] of Map.groupBy(sources, (s) => s.publisher)) {
     box.append(
       el("h2", { textContent: publisher }),

@@ -57,6 +57,7 @@ export default {
   license: LICENSE,
   notice: NOTICE,
   cadence: "yearly",
+  states: ["42"],
   geoLevel: "district",
   signals: [...parts("growth", 3), ...parts("college", 3), ...parts("ap"), ...parts("credit")],
   derived: [{

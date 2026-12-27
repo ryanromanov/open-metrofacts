@@ -199,25 +199,34 @@ export interface Center {
   lon: number;
 }
 
-/** The cities the site offers, the starting one first, and the distances. Any district can be a center too. */
-export interface Centers {
-  places: Center[];
+/** One state the site covers. Its files are in a folder named by its id. */
+export interface StateInfo {
+  /** Its postal code in lower case, such as "pa". */
+  id: string;
+  /** Its two-digit Census code, which every one of its district ids starts with. */
+  fips: string;
+  name: string;
+  /** The cities offered, the starting one first. Any district can be a center too. */
+  cities: Center[];
+  /** The fixed region on region.html, for the state that has one. */
+  regionLabel?: string;
+}
+
+/** What the page reads first, to know which state to load. The state it opens on comes first. */
+export interface Site {
+  built: string;
+  displayName: string;
+  /** Where visitors can get this site's source code, which the license requires. */
+  sourceCode: string;
+  states: StateInfo[];
   /** In miles, shortest first. */
   distances: number[];
   /** The distance shown first: one of the above. */
   miles: number;
 }
 
-/** Everything the site needs to know to render data it has never heard of. */
+/** Everything the site needs to know to render one state's data, whatever it holds. */
 export interface Manifest {
-  built: string;
-  displayName: string;
-  /** Where visitors can get this site's source code, which the license requires. */
-  sourceCode: string;
-  state: string;
-  /** The two ways to choose an area: a fixed region, or a distance from a center. */
-  regionLabel: string;
-  centers: Centers;
   /** All dollar amounts are in this year's dollars. */
   dollarYear: number;
   sources: Omit<SourceInfo, "signals" | "derived">[];

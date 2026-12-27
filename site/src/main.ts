@@ -3,8 +3,8 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
-import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
-import { readAddress, writeAddress, type Place } from "./address.ts";
+import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query, Site } from "../../shared/types.ts";
+import { readAddress, stateFor, writeAddress, type Place } from "./address.ts";
 import { el, json } from "./dom.ts";
 import { changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
@@ -73,19 +73,29 @@ function stripes(size = 16): ImageData {
 }
 
 /** Dots are an extra: the page works without them. */
-async function loadDots(layers: PointLayerDef[]): Promise<{ layer: PointLayerDef; dots: GeoJSON.FeatureCollection }[]> {
-  const found = await Promise.allSettled(layers.map(async (layer) => ({ layer, dots: await json<GeoJSON.FeatureCollection>(`${layer.id}.geojson`) })));
+async function loadDots(folder: string, layers: PointLayerDef[]): Promise<{ layer: PointLayerDef; dots: GeoJSON.FeatureCollection }[]> {
+  const found = await Promise.allSettled(layers.map(async (layer) => ({ layer, dots: await json<GeoJSON.FeatureCollection>(`${folder}/${layer.id}.geojson`) })));
   return found.flatMap((f) => (f.status === "fulfilled" ? [f.value] : (console.error(f.reason), [])));
 }
 
 async function start() {
+  /**
+   * Two separate pages over the same data and scores: index.html searches around a center, region.html covers a fixed region.
+   * The settings are kept outside the presets so they survive switching views.
+   */
+  const method = document.documentElement.dataset.area === "region" ? "region" : "center";
+  const site = await json<Site>("site.json");
+  const home = site.states.find((s) => s.regionLabel);
+  const regionLabel = home?.regionLabel ?? "";
+  /** One state at a time: its ranks and cutoffs mean nothing in another. Choosing a city elsewhere loads the page again. */
+  const state = (method === "region" && home) || stateFor(location.search, site.states);
   const [manifest, districts, shapes, streets] = await Promise.all([
-    json<Manifest>("manifest.json"),
-    json<District[]>("districts.json"),
-    json<GeoJSON.FeatureCollection>("districts.geojson"),
+    json<Manifest>(`${state.id}/manifest.json`),
+    json<District[]>(`${state.id}/districts.json`),
+    json<GeoJSON.FeatureCollection>(`${state.id}/districts.geojson`),
     basemap(),
   ]);
-  const pointLayers = await loadDots(manifest.pointLayers);
+  const pointLayers = await loadDots(state.id, manifest.pointLayers);
   /** Outside the query on purpose: dots never affect scores, and the choice should survive switching views. */
   const dotsOn = new Set(pointLayers.map((p) => p.layer.id));
   const signals = new Map(manifest.signals.map((s) => [s.id, s]));
@@ -101,16 +111,11 @@ async function start() {
   const markers = () => (preset.hideMarkers ? [] : manifest.markers);
   const badges = (d: District) => markers().filter((m) => d.markers.includes(m.id)).map((m) => el("span", { className: "badge", textContent: m.label }));
 
-  const cities = manifest.centers.places;
-  const opening: Place = { view: manifest.presets[0]!.id, center: cities[0]!.id, miles: manifest.centers.miles, regionOnly: true };
-  const asked = readAddress(location.search, opening, { views: manifest.presets.map((p) => p.id), centers: new Set([...cities.map((c) => c.id), ...byId.keys()]), distances: manifest.centers.distances });
+  const { cities } = state;
+  const opening: Place = { view: manifest.presets[0]!.id, center: site.states[0]!.cities[0]!.id, miles: site.miles, regionOnly: true };
+  const asked = readAddress(location.search, { ...opening, center: cities[0]!.id }, { views: manifest.presets.map((p) => p.id), centers: new Set([...cities.map((c) => c.id), ...byId.keys()]), distances: site.distances });
   /** The place distances are measured from: a city, or a district someone chose. */
   let center: Center = placeOf(asked.center);
-  /**
-   * Two separate pages over the same data and scores: index.html searches around a center, region.html covers a fixed region.
-   * The settings are kept outside the presets so they survive switching views.
-   */
-  const method = document.documentElement.dataset.area === "region" ? "region" : "center";
   /** Miles from the center, or null for the whole state. */
   let miles: number | null = asked.miles;
   let regionOnly = asked.regionOnly;
@@ -127,15 +132,15 @@ async function start() {
   /** What "the lower half" is measured against, for the area on screen. */
   let area = areaValues(districts, query);
 
-  $("logo").textContent = manifest.displayName;
-  const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(manifest.regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
-  $("nav").append(other(), el("a", { href: "./data.html", textContent: "Get the data" }));
+  $("logo").textContent = site.displayName;
+  const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
+  $("nav").append(...(home ? [other()] : []), el("a", { href: "./data.html", textContent: "Get the data" }));
   $("sources").append(
     el("p", { textContent: NOTES.mean }),
     el("p", { textContent: NOTES.median }),
-    el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${manifest.built}.` }),
+    el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${site.built}.` }),
     ...manifest.sources.filter((s) => s.noticeOnMap).map((s) => el("p", { textContent: s.notice })),
-    el("p", {}, el("a", { href: "./data.html", textContent: "Get the data" }), `. ${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
+    el("p", {}, el("a", { href: "./data.html", textContent: "Get the data" }), `. ${site.displayName} is open source, under the AGPL. `, el("a", { href: site.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
   );
 
   function placeOf(id: string): Center {
@@ -154,12 +159,12 @@ async function start() {
     return limit(structuredClone(p.query));
   }
   /** The chosen area, to follow "No district". */
-  const inWords = () => (method === "center" && miles !== null ? `within ${miles} miles of ${center.label}` : method === "region" && regionOnly ? `in the ${manifest.regionLabel}` : `in ${manifest.state}`);
+  const inWords = () => (method === "center" && miles !== null ? `within ${miles} miles of ${center.label}` : method === "region" && regionOnly ? `in the ${regionLabel}` : `in ${state.name}`);
   const ring = () => (method === "region" || miles === null ? [] : circle(center, miles));
   /** The same for a list row, where there is less room. */
   const nearby = (d: District) => `${d.county} County${method === "center" && d.id !== center.id ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} away` : ""}`;
   const where = (d: District) => `${d.county} County${d.id === center.id ? ", your center" : method === "center" ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} from ${short(center.label)}` : ""}`;
-  /** Whether part of the circle is outside every district, and so in another state. */
+  /** Whether part of the circle is outside every district: in another state, or on a big lake. */
   const crossesBorder = () => ring().some((p) => !shapes.features.some((f) => contains(f, p)));
   let cut = crossesBorder();
   const view = () => bounds(ring().length ? ring() : shapes.features.filter((f) => inArea(byId.get(String(f.properties?.id))!, query)).flatMap(points));
@@ -277,7 +282,7 @@ async function start() {
     if (matches(d, query, area)) return ["some data is missing"];
     const { ranges = [], markers = [] } = query.filters;
     const reasons: string[] = [];
-    if (!inArea(d, query)) reasons.push(method === "region" ? `outside the ${manifest.regionLabel}` : `more than ${miles} miles from ${center.label}`);
+    if (!inArea(d, query)) reasons.push(method === "region" ? `outside the ${regionLabel}` : `more than ${miles} miles from ${center.label}`);
     for (const m of misses(d, query, area)) {
       const s = signals.get(m.signal)!;
       reasons.push(m.latest === null ? `no data for ${s.label.toLowerCase()}`
@@ -285,7 +290,7 @@ async function start() {
     }
     const past = pastNotYet(d, query);
     const listed = list((query.filters.notAllUpperHalf ?? []).map((id) => signals.get(id)!.label.toLowerCase()));
-    if (past) reasons.push(past === "already" ? `already in the upper half of ${manifest.state} for ${listed}` : `some data is missing for ${listed}`);
+    if (past) reasons.push(past === "already" ? `already in the upper half of ${state.name} for ${listed}` : `some data is missing for ${listed}`);
     for (const r of ranges) {
       const s = signals.get(r.signal)!;
       const v = d.metrics[r.signal]?.latest;
@@ -313,7 +318,7 @@ async function start() {
     const n = results.length;
     const warning: string[] = [];
     if (!n) warning.push(`No district ${inWords()} qualifies. Try turning off a limit under "Adjust the results", or searching a larger area.`);
-    if (cut) warning.push(`This covers ${manifest.state} only, so places across the state line are missing.`);
+    if (cut) warning.push(`This search covers ${state.name} only. Anything outside the state isn't shown.`);
     $("about").replaceChildren(
       el("p", { textContent: preset.summary }),
       ...(signal ? [el("p", {}, el("strong", { textContent: `The map shows ${signal.label.charAt(0).toLowerCase()}${signal.label.slice(1)}. ` }), `${signal.description} The list is still in order of ${scoreName()}.`)] : []),
@@ -348,7 +353,7 @@ async function start() {
       ...(preset.requirements ? [el("ul", { className: "bullets" }, ...preset.requirements.map((textContent) => el("li", { textContent })))] : []),
       el("h3", { textContent: query.scoreBy === "best" ? "What goes into the score: whichever ranks higher" : "What goes into the score" }),
       el("ul", {}, ...parts),
-      el("p", { textContent: "Scores run from 0 to 100. 50 is the middle of the state." }),
+      el("p", { textContent: `Scores run from 0 to 100. 50 is the middle of ${state.name}.${site.states.length > 1 ? " States use different tests, so don't compare scores between them." : ""}` }),
       ...(notice.length ? [el("p", { textContent: notice.join(" ").trim() })] : []),
       ...markers().map((m) => el("p", {}, el("span", { className: "badge", textContent: m.label }), ` ${m.description}`)));
   }
@@ -428,7 +433,7 @@ async function start() {
         const m = d.metrics[s.id]!;
         return el("div", { className: "signal" },
           el("div", { className: "top" }, el("strong", { textContent: title(s) }), el("span", { className: "value", textContent: value(s, m.latest) })),
-          el("p", { className: "muted", textContent: [changeText(s, m, s.periods, manifest.state), scoreLine(s)].filter(Boolean).join(" ") }),
+          el("p", { className: "muted", textContent: [changeText(s, m, s.periods, state.name), scoreLine(s)].filter(Boolean).join(" ") }),
           el("details", { className: "muted" }, el("summary", { textContent: "What this means" }), s.description));
       })]),
       ...(dotsOn.size ? [el("h3", { className: "group", textContent: "Dots on the map" })] : []),
@@ -496,9 +501,13 @@ async function start() {
 
   /** Measures from another place. */
   function centerOn(id: string) {
+    if (!cities.some((c) => c.id === id) && !byId.has(id)) {
+      location.assign(`${location.pathname}${writeAddress({ view: preset.id, center: id, miles, regionOnly: opening.regionOnly }, opening)}`);
+      return;
+    }
     center = placeOf(id);
     // A center does nothing for the whole state, so go back to a distance.
-    miles ??= manifest.centers.miles;
+    miles ??= site.miles;
     moveTo();
     renderControls();
   }
@@ -570,14 +579,14 @@ async function start() {
     count.id = "extent-count";
     const small = (textContent: string) => el("span", { className: "small", textContent });
     if (method === "region") {
-      $("place").replaceChildren(small(regionOnly ? "The" : "All of"), ` ${regionOnly ? manifest.regionLabel : manifest.state}`);
-      $("extent").replaceChildren(count, pick("distance", "Area", [["region", `in the ${manifest.regionLabel}`], ["state", `in all of ${manifest.state}`]], regionOnly ? "region" : "state", (v) => { regionOnly = v === "region"; moveTo(); }));
+      $("place").replaceChildren(small(regionOnly ? "The" : "All of"), ` ${regionOnly ? regionLabel : state.name}`);
+      $("extent").replaceChildren(count, pick("distance", "Area", [["region", `in the ${regionLabel}`], ["state", `in all of ${state.name}`]], regionOnly ? "region" : "state", (v) => { regionOnly = v === "region"; moveTo(); }));
     } else {
       const city = cities.includes(center);
-      const places: [string, string][] = [...cities, ...(city ? [] : [center])].map((c) => [c.id, short(c.label)]);
-      if (miles === null) $("place").replaceChildren(small("All of"), ` ${manifest.state}`);
+      const places: [string, string][] = [...site.states.flatMap((s) => s.cities), ...(city ? [] : [center])].map((c) => [c.id, short(c.label)]);
+      if (miles === null) $("place").replaceChildren(small("All of"), ` ${state.name}`);
       else $("place").replaceChildren(small(city ? "The Greater" : "Around"), " ", pick("center", "Search around", places, center.id, centerOn), city ? " Area" : "");
-      $("extent").replaceChildren(count, pick("distance", "Distance", [...manifest.centers.distances.map((n): [string, string] => [String(n), `within ${n} miles`]), ["", `anywhere in ${manifest.state}`]], miles === null ? "" : String(miles), (v) => { miles = v === "" ? null : Number(v); moveTo(); }));
+      $("extent").replaceChildren(count, pick("distance", "Distance", [...site.distances.map((n): [string, string] => [String(n), `within ${n} miles`]), ["", `anywhere in ${state.name}`]], miles === null ? "" : String(miles), (v) => { miles = v === "" ? null : Number(v); moveTo(); }));
     }
     $("place").classList.toggle("long", method === "center" && miles !== null && !cities.includes(center) && short(center.label).length > 16);
     if (focused === "center" || focused === "distance") document.getElementById(focused)?.focus({ preventScroll: true });
@@ -626,8 +635,8 @@ async function start() {
 
     $("controls").replaceChildren(
       field("Color the map by", color),
-      ...half("upperHalf", (names) => `Only the upper half of ${manifest.state} for ${names}`),
-      ...half("anyUpperHalf", (names) => `Only the upper half of ${manifest.state} for ${names}`, true),
+      ...half("upperHalf", (names) => `Only the upper half of ${state.name} for ${names}`),
+      ...half("anyUpperHalf", (names) => `Only the upper half of ${state.name} for ${names}`, true),
       ...half("lowerHalf", (names) => `Only the lower half of the search area for ${names}`),
       ...half("notAllUpperHalf", (names) => `Leave out districts already in the upper half for ${names}`),
       ...markers().map((m) => check(`"${m.label}" districts only`, !!query.filters.markers?.includes(m.id),

@@ -5,12 +5,11 @@ import type { Amount } from "../../core/geography.ts";
 import type { PluginContext } from "../../core/plugin.ts";
 
 const FILES = "https://lehd.ces.census.gov/data/lodes/LODES8";
-/** Pennsylvania and every state it touches, so jobs just over the border count. */
-const STATES = ["pa", "oh", "wv", "md", "de", "nj", "ny"];
 /** All private jobs. Federal jobs are missing before 2010. */
 const TYPE = "JT02";
 
-export type Source = Pick<PluginContext, "query" | "rawDir" | "force">;
+/** `states` is the state and every one it touches, so jobs just over the border count. */
+export type Source = Pick<PluginContext, "query" | "rawDir" | "force"> & { states: string[] };
 
 const csv = (paths: string[]): string => `read_csv([${paths.map(lit).join(", ")}], all_varchar = true, union_by_name = true)`;
 
@@ -24,9 +23,10 @@ const crosswalk = (states: string[], source: Source): Promise<string[]> => fetch
 
 /** Average yearly jobs by block of work. `steady` drops blocks whose average differs by that many jobs from the other years given. */
 export async function jobsByPlace(years: number[], source: Source, steady?: { jobs: number; years: number[] }): Promise<Amount[]> {
-  const blocks = await crosswalk(STATES, source);
+  const states = source.states.map((s) => s.toLowerCase());
+  const blocks = await crosswalk(states, source);
   const load = async (list: number[]) => `(SELECT w_geocode AS block, sum(C000::DOUBLE) / ${list.length} AS jobs FROM ${csv(
-    await fetchAll(list.flatMap((y) => STATES.map((s) => `${s}/wac/${s}_wac_S000_${TYPE}_${y}.csv.gz`)), source))} GROUP BY 1)`;
+    await fetchAll(list.flatMap((y) => states.map((s) => `${s}/wac/${s}_wac_S000_${TYPE}_${y}.csv.gz`)), source))} GROUP BY 1)`;
   const stable = steady ? `LEFT JOIN ${await load(steady.years)} o USING (block) WHERE abs(j.jobs - coalesce(o.jobs, 0)) < ${steady.jobs}` : "";
   return source.query<Amount>(`
     SELECT x.blklatdd::DOUBLE AS lat, x.blklondd::DOUBLE AS lon, j.jobs AS value

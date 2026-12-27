@@ -3,7 +3,7 @@
 New data sources must be able to plug in without changes to the core or the site. That requirement drives the design.
 
 ```
-pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/*.json  ->  site/
+pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/  ->  site/
   one per source            derive metrics      static files         reads the manifest
                  shared/: the contract and the query code, used by both sides
 ```
@@ -11,15 +11,20 @@ pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/*.json  ->  site/
 - **Plugins** fetch and parse one source and return observations: place, signal, period, value, margin of error. They describe their signals (label, unit, explanation, how change is measured) and do nothing else.
 - **Core** finds plugins by folder, checks their output against the contract, and then runs the same steps on all of them: convert places to districts, restate dollars in one year (`dollarYear`), add up multi-year totals, compute ratios between signals, then change, change vs. the state, uncertainty and standardized values.
 - **Geography** (`pipeline/core/geography.ts`) is the only place other geographies become districts. `district`, `municipality` and `zip` work today; the core refuses other levels with a clear error. A district is left empty when too much of it didn't report.
-- **Manifest** (`data/out/manifest.json`) lists every source, signal, heading and preset. The site builds its map colors, filters and detail panel from it and never names a signal in code.
+- **Manifest** (`data/out/<state>/manifest.json`) lists every source, signal, heading and preset for one state. The site builds its map colors, filters and detail panel from it and never names a signal in code.
 - **Query** (`shared/types.ts`) is the one search format. Scoring runs in `shared/query.ts`, so it works in the browser.
+
+## States
+Each state in `config.json` → `states` is built on its own, into its own folder in `data/out/`, so ranks, cutoffs and scores never mix states: their tests differ. `data/out/site.json` lists the states and their cities. The page reads it first, picks the state from the center in its address (a city, or a district whose id starts with the state's code), and loads only that state. Choosing a city in another state loads the page again.
+
+To add a state: give it an entry with its cities, and the states around it for `census-jobs`; write a plugin for its test scores, with `states: ["<code>"]` and the same signal ids as the others (`pct_grade_level`, `pct_high_school_proficient`), so the presets work; and check that each national source covers it well. A source without `states` is used everywhere. If the state lacks a signal a preset uses, the build stops: replace those parts of the preset under the state's own `presets`, as Ohio does for "Could be next".
 
 ## Adding a source
 1. Create `pipeline/plugins/<id>/index.ts` with a default export that satisfies `SourcePlugin`; `id` must match the folder. Use `census-acs` as the example.
 2. Return a `STATE` observation for each signal and period if its change should be compared with the state.
 3. If it doesn't report by district, return amounts that can be added up (counts, dollars), not medians or shares. Declare ratios under `derived`; they can use signals from other plugins. Mark building blocks `hidden`.
    Set `average` to "mean" or "median" if the value is one, and the site marks it with * or **.
-4. Put any options under `plugins.<id>` in `config.json`.
+4. Put any options under `plugins.<id>` in `config.json`, or under the state's own `plugins` if they differ by state.
 5. Run `npm run pipeline`. The signal is now on the site, under "Other" until `groups` in `config.json` puts it under a heading. It affects scores only once a preset in `config.json` gives it a weight.
 6. Record the source in `docs/data-sources.md`. The site credits it on `data.html` by itself. If its terms ask for a prominent notice, set `noticeOnMap`.
 
@@ -37,10 +42,10 @@ Scores show as 0 to 100 (`outOf100` in `shared/query.ts`): the weighted average 
 
 ## Two ways to choose an area
 The same data, scores and code (`site/src/main.ts`), on two separate pages. Each links to the other at the top.
-- **By region** (`region.html`): the fixed counties in `config.json` → `region`, or the whole state. `filters.regionOnly` in a query, `inRegion` on a district.
+- **By region** (`region.html`): the fixed counties in a state's `region` in `config.json`, or that whole state. Only one state has one. `filters.regionOnly` in a query, `inRegion` on a district.
 - **Around a place** (`index.html`, the main page): a distance from a center.
 
-`filters.near` in a query keeps districts within some miles of a point. A district's location (`lat`, `lon`) is the average spot where its people live, from the same blocks as `ctx.homes()`. The starting center and the distances on offer are in `config.json` → `centers`. The page adds the filter to whichever preset is showing, so presets don't mention an area. `shared/distance.ts` has the math.
+`filters.near` in a query keeps districts within some miles of a point. A district's location (`lat`, `lon`) is the average spot where its people live, from the same blocks as `ctx.homes()`. The cities are in each state's `cities` in `config.json`, and the distances in `distances` and `miles`. The page opens on the first city of the first state. The page adds the filter to whichever preset is showing, so presets don't mention an area. `shared/distance.ts` has the math.
 
 ## The page's address
 `site/src/address.ts` keeps the view, center and distance (or, on the region page, whether the whole state is shown) in the address, such as `?view=could-be-next&center=harrisburg&miles=20`. Other filters aren't kept. Renaming a preset's `id` makes old links open the starting view.

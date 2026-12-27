@@ -10,12 +10,14 @@ const PERIODS = [2014, 2024];
 const threeYears = (last: number): number[] => [last - 2, last - 1, last];
 
 async function collect(ctx: PluginContext): Promise<Observation[]> {
-  if (ctx.state.fips !== "42") throw new Error("this source is only set up for Pennsylvania and the states around it");
+  const { nearby } = ctx.options as { nearby?: string[] };
+  if (!nearby?.length) throw new Error(`config.json needs the states around ${ctx.state.abbr} for census-jobs`);
+  const source = { ...ctx, states: nearby };
   // The same homes for every period, so the change is about jobs and not about people moving.
   const homes = await ctx.homes();
   const out: Observation[] = [];
   for (const year of PERIODS) {
-    const near = amountNearby(await jobsByPlace(threeYears(year), ctx), [...homes, ...homes.map((h) => ({ ...h, group: STATE }))], MILES);
+    const near = amountNearby(await jobsByPlace(threeYears(year), source), [...homes, ...homes.map((h) => ({ ...h, group: STATE }))], MILES);
     for (const [geoId, value] of near) out.push({ geoId, signal: "jobs_nearby", period: String(year), value, moe: null });
   }
   return out;
@@ -32,7 +34,7 @@ export default {
   signals: [{
     id: "jobs_nearby",
     label: `Jobs within ${MILES} miles`,
-    description: `Private-sector jobs within ${MILES} miles of the average worker's home in the district, in a straight line, including jobs in other states. Each figure averages three years, so 2024 means 2022 to 2024. Government jobs aren't counted, and some employers list everyone at one address. This isn't part of any score.`,
+    description: `Private-sector jobs within ${MILES} miles of the average worker's home in the district, in a straight line, including jobs in neighboring states, except Michigan, which hasn't published recent figures. Each figure averages three years, so 2024 means 2022 to 2024. Government jobs aren't counted, and some employers list everyone at one address. This isn't part of any score.`,
     unit: "count",
     average: "mean",
     change: "percent",

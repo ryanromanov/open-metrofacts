@@ -4,7 +4,7 @@ The pipeline downloads these from their publishers. No data is stored in this re
 
 | Data | Publisher and link | Terms |
 |---|---|---|
-| Home values, incomes, education, ages, property tax, homes by decade built | U.S. Census Bureau, [American Community Survey 5-year estimates](https://www.census.gov/programs-surveys/acs) | Public domain. The API requires the notice in the page's footer. |
+| Home values, incomes, education, ages, property tax, homes by decade built | U.S. Census Bureau, [American Community Survey 5-year estimates](https://www.census.gov/programs-surveys/acs) | Public domain. The API's terms ask for a notice to be shown prominently, so it stays in the map page's footer (`noticeOnMap`). |
 | School district and county boundaries | U.S. Census Bureau, [TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | Public domain |
 | New homes authorized | U.S. Census Bureau, [Building Permits Survey](https://www.census.gov/construction/bps/) | Public domain |
 | Jobs, and where people live by block | U.S. Census Bureau, [LODES](https://lehd.ces.census.gov/data/) | Released for public use |

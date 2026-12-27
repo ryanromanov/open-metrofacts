@@ -63,6 +63,8 @@ export interface SourceInfo {
   license: string;
   /** Wording the source requires on anything that uses it. */
   notice?: string;
+  /** Also show the notice under the map, not only on the data page. */
+  noticeOnMap?: true;
   cadence: Cadence;
   geoLevel: GeoLevel;
   /** Sources that don't report by district must use amounts that can be added up, not medians or shares. */

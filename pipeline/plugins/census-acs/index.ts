@@ -103,6 +103,7 @@ export default {
   url: "https://www.census.gov/programs-surveys/acs",
   license: "Public domain",
   notice: "This product uses the Census Bureau Data API but is not endorsed or certified by the Census Bureau.",
+  noticeOnMap: true,
   cadence: "yearly",
   geoLevel: "district",
   signals: [

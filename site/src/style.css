@@ -1,3 +1,7 @@
+@import "@fontsource/lato/300.css";
+@import "@fontsource/lato/400.css";
+@import "@fontsource/lato/700.css";
+
 /*
  * The look: stepped contours, like a paper relief map seen from above. The map fills the screen and panels float over it.
  * main.ts reads the map's colors from here too, so each color is set once for light and dark.
@@ -104,7 +108,6 @@ h3.group + .signal { margin-top: 0; border-top: 0; }
 .signal .value { font-variant-numeric: tabular-nums; }
 .places { margin-top: 6px; font-size: 14px; }
 .places li { margin-top: 4px; }
-.notes { color: var(--muted); font-size: 13px; margin-top: 12px; }
 
 ol { margin: 8px -12px; }
 ol button { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 0 6px; align-items: baseline; width: 100%; padding: 7px 12px; border-radius: 10px; text-align: left; }
@@ -131,12 +134,13 @@ ol button[aria-current="true"] { background: var(--warm); }
 
 footer { position: relative; z-index: 1; padding: 28px 20px 40px; background: var(--surface); font-size: 13.5px; }
 footer > * { max-width: 1100px; margin: 0 auto 10px; }
-footer .sources { columns: 2; column-gap: 40px; }
-footer .sources p { break-inside: avoid; margin-bottom: 8px; }
 
 .plain { background: var(--surface); }
 .plain article { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
 .plain h1 { margin: 20px 0 12px; font-size: 39px; }
+.plain h2 { margin-top: 24px; font-size: 20px; }
+.plain li { margin-top: 6px; }
+.plain .muted { margin-top: 6px; }
 .plain details { margin-top: 10px; }
 .plain pre { margin: 8px 0 20px; font: 400 13.5px/1.5 Lato, system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -154,6 +158,5 @@ footer .sources p { break-inside: avoid; margin-bottom: 8px; }
   #legend { position: static; max-width: none; display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 12px 16px; border-radius: 0; box-shadow: none; }
   #legend strong { flex-basis: 100%; }
   #detail, #results { margin: 0 8px 12px; padding: 18px 16px; background: var(--land); box-shadow: none; }
-  footer .sources { columns: 1; }
   .field select, input[type="number"] { font-size: 16px; }
 }

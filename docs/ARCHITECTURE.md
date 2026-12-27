@@ -21,7 +21,7 @@ pipeline/plugins/<id>/  ->  pipeline/core/  ->  data/out/*.json  ->  site/
    Set `average` to "mean" or "median" if the value is one, and the site marks it with * or **.
 4. Put any options under `plugins.<id>` in `config.json`.
 5. Run `npm run pipeline`. The signal is now on the site, under "Other" until `groups` in `config.json` puts it under a heading. It affects scores only once a preset in `config.json` gives it a weight.
-6. Record the source in `docs/data-sources.md`.
+6. Record the source in `docs/data-sources.md`. The site credits it on `data.html` by itself. If its terms ask for a prominent notice, set `noticeOnMap`.
 
 Sources that share a publisher's file format can share code in a folder beside `plugins/`, such as `pipeline/pennsylvania/`.
 

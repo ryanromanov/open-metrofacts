@@ -1,13 +1,11 @@
 import { Map as MapView, NavigationControl, setWorkerUrl, type FilterSpecification, type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
-import "@fontsource/lato/300.css";
-import "@fontsource/lato/400.css";
-import "@fontsource/lato/700.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query } from "../../shared/types.ts";
 import { readAddress, writeAddress, type Place } from "./address.ts";
+import { el, json } from "./dom.ts";
 import { changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
 // Nothing in this file names a signal: everything comes from manifest.json, so new plugins just appear.
@@ -18,23 +16,6 @@ setWorkerUrl(workerUrl);
 const LIST_LENGTH = 8;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-
-interface Props {
-  className?: string; textContent?: string; href?: string; type?: string; placeholder?: string; checked?: boolean; open?: boolean;
-  onclick?: () => void; onchange?: () => void; oninput?: () => void;
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...children: (Node | string)[]) {
-  const node = Object.assign(document.createElement(tag), props);
-  node.append(...children);
-  return node;
-}
-
-async function json<T>(name: string): Promise<T> {
-  const res = await fetch(`./${name}`);
-  if (!res.ok) throw new Error(`${name}: ${res.status}`);
-  return res.json() as Promise<T>;
-}
 
 /** A color from style.css, worked out for the current light or dark theme. */
 const probe = el("i");
@@ -149,13 +130,13 @@ async function start() {
   document.title = manifest.displayName;
   $("logo").textContent = manifest.displayName;
   const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(manifest.regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
-  $("nav").append(other(), el("a", { href: "#sources", textContent: "About the data" }));
-  const notes = () => el("div", { className: "notes" }, el("p", { textContent: NOTES.mean }), el("p", { textContent: NOTES.median }));
+  $("nav").append(other(), el("a", { href: "./data.html", textContent: "Get the data" }));
   $("sources").append(
-    el("div", { className: "sources" }, ...manifest.sources.map((s) => el("p", {}, el("a", { href: s.url, textContent: s.name }), `, ${s.publisher}. ${s.notice ?? ""}`))),
-    notes(),
+    el("p", { textContent: NOTES.mean }),
+    el("p", { textContent: NOTES.median }),
     el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${manifest.built}.` }),
-    el("p", {}, `${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
+    ...manifest.sources.filter((s) => s.noticeOnMap).map((s) => el("p", { textContent: s.notice })),
+    el("p", {}, el("a", { href: "./data.html", textContent: "Get the data" }), `. ${manifest.displayName} is open source, under the AGPL. `, el("a", { href: manifest.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
   );
 
   function placeOf(id: string): Center {
@@ -466,7 +447,6 @@ async function start() {
         el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
       el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: value(s, d.metrics[s.id]?.latest) })))),
       all,
-      notes(),
     );
   }
 

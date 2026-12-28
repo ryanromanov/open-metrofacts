@@ -32,7 +32,7 @@ The street map comes from [OpenFreeMap](https://openfreemap.org/), with data fro
 - Ohio has no building permit figures here, because many of its counties report all their townships as one total. The EPA has no construction permits from Ohio either, so its dots come from the state's own map.
 - Ohio marks nine districts whose 2026 test results are under review or were thrown out at some schools: Bellaire, Cincinnati, Cleveland, Columbus, Dawson-Bryant, Indian Creek, Newark, Newton Falls and Steubenville.
 - Ohio's growth score, college-going, AP and college-credit measures aren't defined the way Pennsylvania's are, so don't compare them between states. Teacher turnover by district isn't published.
-- Ohio's teacher experience is left out for Cincinnati and Minerva, where the reported averages can't be right.
+- Ohio's teacher experience is left out for Cincinnati, Minerva and Jefferson Township (Montgomery County), where the reported averages can't be right.
 - Ohio construction permits are renewed under the same number with a new letter. Each project is dated by its first permit. The map also lists contact people and phone numbers, which the pipeline never requests.
 - Michigan hasn't published recent jobs by workplace, so jobs there aren't counted for Ohio districts near the line.
 - Likely housing projects are picked from permits by name alone, so many are missing. The pipeline leaves out projects that look like one household's home, replaces names that might be a private person's with a plain label, drops house numbers unless the project is clearly shared housing, and never keeps permit holders' names.

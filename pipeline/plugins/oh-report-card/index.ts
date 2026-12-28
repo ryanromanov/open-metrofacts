@@ -8,8 +8,8 @@ import { absence, college, enrollment, graduation, growth, readiness, teacherExp
 const FIRST = 2018;
 const LAST = 2026;
 
-/** Average experience that can't be right in the last file: Cincinnati's jumps from 15 to 26 years at once, and Minerva's 31 was 5 in 2020. */
-const MISREPORTED = ["043752", "049890"];
+/** Average experience that can't be right in the last file: Cincinnati's jumps from 15 to 26 years at once, Minerva's 31 was 5 in 2020, and Jefferson Township's went from 14 to 25 in a year while its pay fell. */
+const MISREPORTED = ["043752", "049890", "048686"];
 
 async function collect({ rawDir, force, readSheet }: PluginContext): Promise<Observation[]> {
   const geoIdOf = await districtIds({ rawDir, force });
@@ -76,7 +76,7 @@ export default {
     {
       id: "took_ap",
       label: "Students who took an AP test",
-      description: "Share of the class of 2025 who took at least one Advanced Placement test in high school, whatever their score. Some schools offer college-credit classes instead, so look at both.",
+      description: "Share of the class of 2025 who took at least one Advanced Placement test in high school, whatever their score. Some schools offer college-credit classes instead, so look at both. The state lists 0% for about a third of districts. Some may offer no AP classes, but we can't rule out missing reports.",
       unit: "share",
     },
     {
@@ -88,7 +88,7 @@ export default {
     {
       id: "teacher_pay",
       label: "Teacher pay",
-      description: "Average salary of the district's teachers. It depends a lot on how long they've been teaching, so a district with many new teachers can look low.",
+      description: "Average salary of the district's teachers. It depends a lot on how long they've been teaching, so a district with many new teachers can look low. Some districts' averages jump sharply in a single year. That can be a new contract or a reporting mistake, so be careful with big changes.",
       unit: "usd",
       average: "mean",
       change: "percent",

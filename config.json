@@ -33,6 +33,46 @@
         "census-jobs": {
           "nearby": ["PA", "OH", "WV", "MD", "DE", "NJ", "NY"]
         }
+      },
+      "presets": {
+        "could-be-next": {
+          "summary": "Cheaper areas with lower test scores, but more homes built or approved since 2010.",
+          "requirements": [
+            "Home values in the lower half of the area you're searching",
+            "At least one test score in the state's lower half",
+            "More new homes than most of the state, either built in the 2010s or permitted from 2020 to 2024"
+          ],
+          "higherMeans": "more homes added or approved",
+          "query": {
+            "weights": [
+              {
+                "signal": "homes_added_2010s",
+                "measure": "level",
+                "weight": 1
+              },
+              {
+                "signal": "new_homes_rate",
+                "measure": "level",
+                "weight": 1
+              }
+            ],
+            "scoreBy": "best",
+            "filters": {
+              "anyUpperHalf": [
+                "homes_added_2010s",
+                "new_homes_rate"
+              ],
+              "lowerHalf": [
+                "median_home_value"
+              ],
+              "notAllUpperHalf": [
+                "pct_grade_level",
+                "pct_high_school_proficient"
+              ]
+            },
+            "ignoreUncertain": true
+          }
+        }
       }
     },
     {
@@ -48,36 +88,45 @@
         "census-jobs": {
           "nearby": ["OH", "PA", "WV", "KY", "IN"]
         }
+      }
+    },
+    {
+      "fips": "54",
+      "abbr": "WV",
+      "name": "West Virginia",
+      "note": "Each county is one school district. Distances are straight lines, so a drive through the mountains can be much longer.",
+      "cities": [
+        { "id": "charleston", "label": "Charleston", "lat": 38.3498, "lon": -81.6326 },
+        { "id": "morgantown", "label": "Morgantown", "lat": 39.6295, "lon": -79.9559 }
+      ],
+      "plugins": {
+        "census-jobs": {
+          "nearby": ["WV", "OH", "PA", "MD", "VA", "KY"]
+        }
       },
       "presets": {
-        "could-be-next": {
-          "summary": "Cheaper areas with lower test scores, but more homes built in the 2010s.",
-          "requirements": [
-            "Home values in the lower half of the area you're searching",
-            "At least one test score in the state's lower half",
-            "More homes built in the 2010s than most of the state"
-          ],
-          "higherMeans": "more homes added",
+        "metro-score": {
+          "summary": "Test scores compared with monthly cost. Every county is included, whatever its scores.",
+          "description": "The Metro Score combines monthly housing costs, test scores in grades 3 to 8, and high school proficiency. In other states it leaves out districts with lower test scores. West Virginia has only one district per county, so here it ranks them all. That means a cheap county with low scores can still rank well.",
           "query": {
             "weights": [
               {
-                "signal": "homes_added_2010s",
+                "signal": "pct_grade_level",
                 "measure": "level",
-                "weight": 1
+                "weight": 0.25
+              },
+              {
+                "signal": "pct_high_school_proficient",
+                "measure": "level",
+                "weight": 0.25
+              },
+              {
+                "signal": "monthly_cost",
+                "measure": "level",
+                "weight": -0.5
               }
             ],
-            "filters": {
-              "upperHalf": [
-                "homes_added_2010s"
-              ],
-              "lowerHalf": [
-                "median_home_value"
-              ],
-              "notAllUpperHalf": [
-                "pct_grade_level",
-                "pct_high_school_proficient"
-              ]
-            },
+            "filters": {},
             "ignoreUncertain": true
           }
         }
@@ -224,14 +273,14 @@
       "id": "could-be-next",
       "label": "Could be next",
       "scoreName": "Building score",
-      "summary": "Cheaper areas with lower test scores, but more homes built or approved since 2010.",
+      "summary": "Cheaper areas with lower test scores, but more homes built in the 2010s.",
       "description": "To be included, a district needs:",
       "requirements": [
         "Home values in the lower half of the area you're searching",
         "At least one test score in the state's lower half",
-        "More new homes than most of the state, either built in the 2010s or permitted from 2020 to 2024"
+        "More homes built in the 2010s than most of the state"
       ],
-      "higherMeans": "more homes added or approved",
+      "higherMeans": "more homes added",
       "hideMarkers": true,
       "query": {
         "weights": [
@@ -239,18 +288,11 @@
             "signal": "homes_added_2010s",
             "measure": "level",
             "weight": 1
-          },
-          {
-            "signal": "new_homes_rate",
-            "measure": "level",
-            "weight": 1
           }
         ],
-        "scoreBy": "best",
         "filters": {
-          "anyUpperHalf": [
-            "homes_added_2010s",
-            "new_homes_rate"
+          "upperHalf": [
+            "homes_added_2010s"
           ],
           "lowerHalf": [
             "median_home_value"

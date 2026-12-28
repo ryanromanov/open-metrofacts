@@ -28,6 +28,8 @@ interface StateConfig {
   plugins: PluginOptions;
   /** Replaces parts of a preset here, by its id, for a state without all the same signals. */
   presets?: Record<string, Partial<Preset>>;
+  /** Something to know about every search here. */
+  note?: string;
 }
 
 interface Config {
@@ -59,7 +61,7 @@ const cityIds = config.states.flatMap((s) => s.cities.map((c) => c.id));
 if (config.states.some((s) => !s.cities.length) || new Set(cityIds).size !== cityIds.length) throw new Error("every state needs at least one city, each with its own id");
 if (!config.distances.includes(config.miles)) throw new Error("miles must be one of distances");
 
-const infoOf = ({ fips, abbr, name, region, cities }: StateConfig): StateInfo => ({ id: abbr.toLowerCase(), fips, name, cities, ...(region && { regionLabel: region.label }) });
+const infoOf = ({ fips, abbr, name, region, cities, note }: StateConfig): StateInfo => ({ id: abbr.toLowerCase(), fips, name, cities, ...(region && { regionLabel: region.label }), ...(note && { note }) });
 
 await rm(BUILDING, { recursive: true, force: true });
 await mkdir(BUILDING, { recursive: true });

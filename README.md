@@ -1,6 +1,6 @@
 # Metrofacts
 
-Compare the school districts around a city: test scores, home values, monthly costs, new homes and more, on one map. It covers Pennsylvania and Ohio.
+Compare the school districts around a city: test scores, home values, monthly costs, new homes and more, on one map. It covers Pennsylvania, Ohio and West Virginia.
 
 It's a static website, built from public data by a pipeline that runs ahead of time. There's no server. It describes how places are today; no score is a forecast.
 

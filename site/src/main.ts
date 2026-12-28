@@ -162,8 +162,14 @@ async function start() {
   const inWords = () => (method === "center" && miles !== null ? `within ${miles} miles of ${center.label}` : method === "region" && regionOnly ? `in the ${regionLabel}` : `in ${state.name}`);
   const ring = () => (method === "region" || miles === null ? [] : circle(center, miles));
   /** The same for a list row, where there is less room. */
-  const nearby = (d: District) => `${d.county} County${method === "center" && d.id !== center.id ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} away` : ""}`;
-  const where = (d: District) => `${d.county} County${d.id === center.id ? ", your center" : method === "center" ? `, ${plural(Math.round(milesBetween(center, d)), "mile")} from ${short(center.label)}` : ""}`;
+  const nearby = (d: District) => place(d, d.id === center.id ? "" : "away");
+  const where = (d: District) => place(d, d.id === center.id ? "your center" : `from ${short(center.label)}`);
+  /** The county and the distance. A district named for its county doesn't say so twice. */
+  function place(d: District, from: string): string {
+    const county = `${d.county} County`;
+    const spot = method === "region" ? "" : d.id === center.id ? from : `${plural(Math.round(milesBetween(center, d)), "mile")} ${from}`;
+    return capital([short(d.name) === county ? "" : county, spot].filter(Boolean).join(", ")) || (method === "region" ? county : "Your center");
+  }
   /** Whether part of the circle is outside every district: in another state, or on a big lake. */
   const crossesBorder = () => ring().some((p) => !shapes.features.some((f) => contains(f, p)));
   let cut = crossesBorder();
@@ -319,6 +325,7 @@ async function start() {
     const warning: string[] = [];
     if (!n) warning.push(`No district ${inWords()} qualifies. Try turning off a limit under "Adjust the results", or searching a larger area.`);
     if (cut) warning.push(`This search covers ${state.name} only. Anything outside the state isn't shown.`);
+    if (state.note) warning.push(state.note);
     $("about").replaceChildren(
       el("p", { textContent: preset.summary }),
       ...(signal ? [el("p", {}, el("strong", { textContent: `The map shows ${signal.label.charAt(0).toLowerCase()}${signal.label.slice(1)}. ` }), `${signal.description} The list is still in order of ${scoreName()}.`)] : []),

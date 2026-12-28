@@ -210,6 +210,8 @@ export interface StateInfo {
   cities: Center[];
   /** The fixed region on region.html, for the state that has one. */
   regionLabel?: string;
+  /** Something to know about every search in the state, shown under the view's summary. */
+  note?: string;
 }
 
 /** What the page reads first, to know which state to load. The state it opens on comes first. */

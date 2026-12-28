@@ -160,8 +160,8 @@ export interface Preset {
   description: string;
   /** What a district needs to be included, as bullets after the description. */
   requirements?: string[];
-  /** What the strong end of the map's colors means, for the legend. */
-  darkerMeans: string;
+  /** What a higher score means, for the legend. Follows "Higher means". */
+  higherMeans: string;
   /** What this view's score is called. "Score" if left out. */
   scoreName?: string;
   /** Leave the markers off the map, list and controls in this view. */

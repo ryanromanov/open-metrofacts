@@ -399,7 +399,11 @@ async function start() {
     $("legend").replaceChildren(
       ...(!sorted.length ? [row("No districts match")]
         : signal ? [el("strong", { textContent: title(signal) }), ...steps.map((s) => row(swatch("swatch", s), `${value(signal, edges[s - 1])} to ${value(signal, edges[s])}`)).reverse()]
-        : [row("Lower", el("span", { className: "ramp" }, ...steps.map((s) => swatch("", s))), capital(preset.darkerMeans))]),
+        : [
+          el("strong", { textContent: capital(scoreName()) }),
+          row("Lower", el("span", { className: "ramp" }, ...steps.map((s) => swatch("", s))), "Higher"),
+          el("p", { className: "muted", textContent: `Higher means ${preset.higherMeans}.` }),
+        ]),
       ...(cutoff() ? [row(swatch("swatch striped"), "Just missed the cutoff")] : []),
       ...markers().map((m) => row(swatch("swatch marked"), m.label)),
       ...pointLayers.filter((p) => dotsOn.has(p.layer.id)).map(({ layer }) => row(swatch("dot"), layer.label)),

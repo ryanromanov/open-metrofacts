@@ -57,7 +57,7 @@
             "At least one test score in the state's lower half",
             "More homes built in the 2010s than most of the state"
           ],
-          "darkerMeans": "more homes added",
+          "higherMeans": "more homes added",
           "query": {
             "weights": [
               {
@@ -163,7 +163,7 @@
       "scoreName": "Metro Score",
       "summary": "Good test scores for a lower monthly cost. Only includes districts in the state's upper half for scores.",
       "description": "The Metro Score combines monthly housing costs, test scores in grades 3 to 8, and high school proficiency. It excludes districts in the bottom half of the state for either set of scores. The idea is to show you where to find a decent school district for a good price.",
-      "darkerMeans": "better scores for a lower monthly cost",
+      "higherMeans": "better test scores for a lower monthly cost",
       "query": {
         "weights": [
           {
@@ -196,7 +196,7 @@
       "label": "Scores to home value",
       "summary": "Test scores compared with home values, with no minimum score.",
       "description": "There's no minimum test score, so very cheap homes can lift a district with low scores.",
-      "darkerMeans": "better scores for lower home values",
+      "higherMeans": "better test scores for lower home values",
       "hideMarkers": true,
       "query": {
         "weights": [
@@ -231,7 +231,7 @@
         "At least one test score in the state's lower half",
         "More new homes than most of the state, either built in the 2010s or permitted from 2020 to 2024"
       ],
-      "darkerMeans": "more homes added or approved",
+      "higherMeans": "more homes added or approved",
       "hideMarkers": true,
       "query": {
         "weights": [

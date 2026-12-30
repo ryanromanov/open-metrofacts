@@ -11,7 +11,7 @@ import { milesBetween } from "../shared/distance.ts";
 import type { Center, DerivedDef, District, Manifest, MarkerDef, Observation, PointLayerDef, Preset, SignalDef, SignalGroup, Site, StateInfo } from "../shared/types.ts";
 import { openDb, lit, readSheet, rows } from "./core/db.ts";
 import { derive, marked } from "./core/derive.ts";
-import { districtsGeoJson, loadDistricts, loadOverlaps, pointsGeoJson } from "./core/geography.ts";
+import { districtsGeoJson, loadDistricts, loadOverlaps, pointsGeoJson, type DistrictRow, type Sending } from "./core/geography.ts";
 import { homeCenters, loadHomes, zipOverlaps, type Home } from "./core/homes.ts";
 import { loadPriceIndex } from "./core/inflation.ts";
 import { checkSignalIds, groupSignals, loadPlugins, validate, type PluginContext } from "./core/plugin.ts";
@@ -28,6 +28,16 @@ interface StateConfig {
   plugins: PluginOptions;
   /** Replaces parts of a preset here, by its id, for a state without all the same signals. */
   presets?: Record<string, Partial<Preset>>;
+  /** Also map elementary districts, each paired with its regional high school district. */
+  elementary?: boolean;
+  /** A file listing where towns without a high school send their students. */
+  sending?: string;
+  /** Districts to leave out, by Census ID. */
+  skip?: string[];
+  /** Boundaries from another year than the rest, for a state whose districts have changed since. */
+  tigerYear?: number;
+  /** Replaces parts of a signal's wording here, by its id, for a state where it's worked out differently. */
+  signals?: Record<string, Partial<Pick<SignalDef, "label" | "description" | "average">>>;
   /** Something to know about every search here. */
   note?: string;
 }
@@ -80,6 +90,13 @@ await writeFile(`${BUILDING}/site.json`, JSON.stringify(site, null, 2));
 await rm(OUT, { recursive: true, force: true });
 await rename(BUILDING, OUT);
 
+function highSchoolOf(p: DistrictRow, sending?: Sending): Pick<District, "highSchool"> {
+  if (p.high_name) return { highSchool: p.high_from === null ? { kind: "regional", name: p.high_name } : { kind: "sent", name: p.high_name, from: p.high_from } };
+  const several = sending?.several[p.id];
+  if (several) return { highSchool: { kind: "several", name: several } };
+  return sending?.unknown.includes(p.id) ? { highSchool: { kind: "unknown" } } : {};
+}
+
 async function buildState(state: StateConfig): Promise<void> {
   const { id: folder } = infoOf(state);
   const plugins = everyPlugin.filter((p) => !p.states || p.states.includes(state.fips));
@@ -88,9 +105,13 @@ async function buildState(state: StateConfig): Promise<void> {
   const db = await openDb();
 
   console.log(`${state.name}: boundaries`);
-  const tiger = { year: config.boundaries.tigerYear, fips: state.fips, rawDir: `${RAW}/tiger`, force: args.force };
+  const sending = state.sending ? (JSON.parse(await readFile(`${root}${state.sending}`, "utf8")) as Sending) : undefined;
+  const tiger = { year: state.tigerYear ?? config.boundaries.tigerYear, fips: state.fips, rawDir: `${RAW}/tiger`, force: args.force, elementary: state.elementary, skip: state.skip, sent: sending?.sent };
   const places = await loadDistricts(db, tiger);
   const ids = places.map((p) => p.id);
+  for (const id of [...Object.keys(sending?.several ?? {}), ...(sending?.unknown ?? [])]) {
+    if (places.find((p) => p.id === id)?.high_id !== null) throw new Error(`${state.sending} lists ${id}, which isn't a district without a high school`);
+  }
 
   let loaded: Promise<Home[]> | undefined;
   const homes = () => (loaded ??= loadHomes(db, { abbr: state.abbr, rawDir: `${RAW}/homes`, force: args.force }));
@@ -132,7 +153,9 @@ async function buildState(state: StateConfig): Promise<void> {
     id: s.id, label: s.label, description: s.description, unit: s.unit, change: s.change, average: s.average,
     source: p.id,
     periods: [...new Set(observations.filter((o) => o.signal === s.id).map((o) => o.period))].sort(),
+    ...state.signals?.[s.id],
   })));
+  for (const id of Object.keys(state.signals ?? {})) if (!signals.some((s) => s.id === id)) throw new Error(`${state.name} rewords an unknown signal "${id}"`);
   const presets = config.presets.map((p) => ({ ...p, ...state.presets?.[p.id] }));
   for (const preset of presets) {
     for (const id of [...preset.query.weights.map((w) => w.signal), ...halfFilters(preset.query)]) {
@@ -152,6 +175,7 @@ async function buildState(state: StateConfig): Promise<void> {
     id: p.id,
     name: p.name,
     county: p.county,
+    ...highSchoolOf(p, sending),
     inRegion: state.region?.countyFips.includes(p.county_fips) ?? false,
     ...spots.get(p.id)!,
     markers: markers.flatMap(([id, found]) => (found.has(p.id) ? [id] : [])),

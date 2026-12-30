@@ -13,13 +13,46 @@ export interface DistrictRow {
   name: string;
   county: string;
   county_fips: string;
+  /** The district that teaches this one's older students. Null for most districts. */
+  high_id: string | null;
+  high_name: string | null;
+  /** The first grade sent there, when the town pays for it. Null for a regional high school district. */
+  high_from: number | null;
 }
 
-export async function loadDistricts(db: DuckDBConnection, opts: { year: number; fips: string; rawDir: string; force: boolean }): Promise<DistrictRow[]> {
-  const { year, fips, rawDir, force } = opts;
-  const unsd = `tl_${year}_${fips}_unsd.zip`;
+export interface DistrictOptions {
+  year: number;
+  fips: string;
+  rawDir: string;
+  force: boolean;
+  /** Also map elementary districts, each paired with the high school district around it. */
+  elementary?: boolean;
+  /** Census IDs to leave out, such as a military base without its own schools. */
+  skip?: string[];
+  /** Districts that pay another to teach their older students, by Census ID. */
+  sent?: Sending["sent"];
+}
+
+/** Where towns without a high school send their students. Kept by hand in sending/. */
+export interface Sending {
+  sent: Record<string, { name: string; to: string; from: number }>;
+  several: Record<string, string>;
+  unknown: string[];
+}
+
+export async function loadDistricts(db: DuckDBConnection, opts: DistrictOptions): Promise<DistrictRow[]> {
+  const { year, fips, rawDir, force, elementary = false, skip = [], sent = {} } = opts;
   const county = `cb_${year}_us_county_20m.zip`;
-  const unsdPath = await download(`${TIGER}/TIGER${year}/UNSD/${unsd}`, `${rawDir}/${unsd}`, force);
+  const shapes = async (kind: "unsd" | "elsd" | "scsd"): Promise<string> => {
+    const file = `tl_${year}_${fips}_${kind}.zip`;
+    const path = await download(`${TIGER}/TIGER${year}/${kind.toUpperCase()}/${file}`, `${rawDir}/${file}`, force);
+    return `ST_Read(${lit(`/vsizip/${path}`)})`;
+  };
+  const unified = await shapes("unsd");
+  const pairs = elementary ? `
+        UNION ALL
+        SELECT e.GEOID, e.NAME, h.GEOID, h.NAME, NULL, e.geom FROM ${await shapes("elsd")} e
+        LEFT JOIN ${await shapes("scsd")} h ON ST_Intersects(e.geom, h.geom) AND ST_Area(ST_Intersection(e.geom, h.geom)) > 0.9 * ST_Area(e.geom)` : "";
   const countyPath = await download(`${TIGER}/GENZ${year}/shp/${county}`, `${rawDir}/${county}`, force);
 
   // Districts can span counties, so each gets the county that covers most of it.
@@ -31,10 +64,10 @@ export async function loadDistricts(db: DuckDBConnection, opts: { year: number; 
       WHERE STATEFP = ${lit(fips)};
     CREATE TABLE districts AS
       WITH d AS (
-        SELECT GEOID AS id, NAME AS name, geom FROM ST_Read(${lit(`/vsizip/${unsdPath}`)})
-        WHERE UNSDLEA NOT IN ('99997', '99998', '99999')
+        SELECT GEOID AS id, NAME AS name, NULL::VARCHAR AS high_id, NULL::VARCHAR AS high_name, NULL::INTEGER AS high_from, geom FROM ${unified}
+        WHERE UNSDLEA NOT IN ('99997', '99998', '99999') AND GEOID NOT IN (${["", ...skip].map(lit).join(", ")})${pairs}
       )
-      SELECT d.id, d.name, c.county, c.county_fips, d.geom
+      SELECT d.id, d.name, d.high_id, d.high_name, d.high_from, c.county, c.county_fips, d.geom
       FROM d LEFT JOIN counties c ON ST_Intersects(d.geom, c.geom)
       QUALIFY row_number() OVER (PARTITION BY d.id ORDER BY ST_Area(ST_Intersection(d.geom, c.geom)) DESC) = 1;
     -- The county map leaves out small islands, so districts there get the nearest county.
@@ -42,9 +75,20 @@ export async function loadDistricts(db: DuckDBConnection, opts: { year: number; 
       SELECT (c.county, c.county_fips) FROM counties c ORDER BY ST_Distance(districts.geom, c.geom), c.county_fips LIMIT 1)
     WHERE county IS NULL;
   `);
-  const found = await rows<DistrictRow>(db, "SELECT id, name, county, county_fips FROM districts ORDER BY id");
+  for (const [id, { name, to, from }] of Object.entries(sent)) {
+    const receivers = `SELECT GEOID, NAME FROM ${unified}${elementary ? ` UNION ALL SELECT GEOID, NAME FROM ${await shapes("scsd")}` : ""}`;
+    const changed = await rows(db, `
+      UPDATE districts SET high_id = r.GEOID, high_name = r.NAME, high_from = ${Number(from)} FROM (${receivers}) r
+      WHERE districts.id = ${lit(id)} AND districts.name = ${lit(`${name} School District`)} AND high_id IS NULL AND r.GEOID = ${lit(to)} RETURNING districts.id`);
+    if (changed.length !== 1) throw new Error(`can't send ${name} (${id}) to ${to}: check both Census IDs`);
+  }
+  const found = await rows<DistrictRow>(db, "SELECT id, name, county, county_fips, high_id, high_name, high_from FROM districts ORDER BY id");
   const orphan = found.find((d) => !d.county);
   if (orphan) throw new Error(`no county found for ${orphan.name}`);
+  if (elementary) {
+    const { n } = (await rows<{ n: number }>(db, `SELECT count(*)::INTEGER AS n FROM ${await shapes("elsd")}`))[0]!;
+    if (found.filter((d) => d.high_id && d.high_from === null).length !== n) throw new Error("some elementary districts have no high school district around them");
+  }
   return found;
 }
 

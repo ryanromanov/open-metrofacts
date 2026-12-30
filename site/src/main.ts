@@ -3,10 +3,10 @@ import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
-import type { Center, District, Manifest, ManifestSignal, PointLayerDef, Preset, Query, Site } from "../../shared/types.ts";
+import type { Center, District, HighSchool, Manifest, ManifestSignal, PointLayerDef, Preset, Query, Site } from "../../shared/types.ts";
 import { readAddress, stateFor, writeAddress, type Place } from "./address.ts";
 import { el, json } from "./dom.ts";
-import { changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
+import { latest, changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
 // Nothing in this file names a signal: everything comes from manifest.json, so new plugins just appear.
 
@@ -251,9 +251,9 @@ async function start() {
     };
     const describe = (d: District, ...more: Node[]) => {
       const rank = results.findIndex((r) => r.district.id === d.id);
-      const text = colorBy !== "score" ? value(signals.get(colorBy)!, d.metrics[colorBy]?.latest) : rank < 0 ? "Not ranked" : `${capital(scoreName())} ${outOf100(results[rank]!.score, query)}. ${rankText(d.id)}`;
+      const text = colorBy !== "score" ? latest(signals.get(colorBy)!, d.metrics[colorBy]) : rank < 0 ? "Not ranked" : `${capital(scoreName())} ${outOf100(results[rank]!.score, query)}. ${rankText(d.id)}`;
       const points = colorBy !== "score" ? [] : rank < 0 ? whyNot(d).map(capital) : reasons(results[rank]!);
-      tip.replaceChildren(el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { textContent: text }),
+      tip.replaceChildren(el("strong", { textContent: short(d.name) }), ...badges(d), ...highSchool(d), el("div", { textContent: text }),
         ...(points.length ? [el("ul", { className: "muted" }, ...points.map((textContent) => el("li", { textContent })))] : []), ...more);
     };
     map.on("mousemove", "fill", (e) => {
@@ -291,17 +291,17 @@ async function start() {
     if (!inArea(d, query)) reasons.push(method === "region" ? `outside the ${regionLabel}` : `more than ${miles} miles from ${center.label}`);
     for (const m of misses(d, query, area)) {
       const s = signals.get(m.signal)!;
-      reasons.push(m.latest === null ? `no data for ${s.label.toLowerCase()}`
-        : `${s.label.toLowerCase()} is ${value(s, m.latest)}, ${m.near ? "just " : ""}${m.half === "upper" ? `below the cutoff of ${value(s, cutoffs.get(s.id))}` : `above the cutoff of ${value(s, areaCutoff(area, s.id))} for districts ${inWords()}`}`);
+      reasons.push(m.latest === null ? `no data for ${lowerFirst(s.label)}`
+        : `${lowerFirst(s.label)} is ${lowerFirst(latest(s, d.metrics[m.signal]))}, ${m.near ? "just " : ""}${m.half === "upper" ? `below the cutoff of ${value(s, cutoffs.get(s.id))}` : `above the cutoff of ${value(s, areaCutoff(area, s.id))} for districts ${inWords()}`}`);
     }
     const past = pastNotYet(d, query);
-    const listed = list((query.filters.notAllUpperHalf ?? []).map((id) => signals.get(id)!.label.toLowerCase()));
+    const listed = list((query.filters.notAllUpperHalf ?? []).map((id) => lowerFirst(signals.get(id)!.label)));
     if (past) reasons.push(past === "already" ? `already in the upper half of ${state.name} for ${listed}` : `some data is missing for ${listed}`);
     for (const r of ranges) {
       const s = signals.get(r.signal)!;
       const v = d.metrics[r.signal]?.latest;
       if ((r.min === undefined && r.max === undefined) || (v != null && v >= (r.min ?? -Infinity) && v <= (r.max ?? Infinity))) continue;
-      reasons.push(v == null ? `no data for ${s.label.toLowerCase()}` : `${s.label.toLowerCase()} is ${value(s, v)}, outside your filter`);
+      reasons.push(v == null ? `no data for ${lowerFirst(s.label)}` : `${lowerFirst(s.label)} is ${lowerFirst(latest(s, d.metrics[r.signal]))}, outside your filter`);
     }
     for (const id of markers) if (!d.markers.includes(id)) reasons.push(`not marked "${manifest.markers.find((m) => m.id === id)!.label}"`);
     return reasons;
@@ -312,7 +312,7 @@ async function start() {
     // When nothing is about change, the values themselves say more than "higher" and "lower".
     if (r.contributions.every((c) => c.measure === "level")) {
       const shown = new Set([...r.contributions.map((c) => c.signal), ...halfFilters(preset.query)]);
-      return [...shown].map((id) => `${signals.get(id)!.label}: ${value(signals.get(id)!, r.district.metrics[id]?.latest)}`);
+      return [...shown].map((id) => `${signals.get(id)!.label}: ${latest(signals.get(id)!, r.district.metrics[id])}`);
     }
     const parts = r.contributions.filter((c) => c.points > 0).sort((a, b) => b.points - a.points).map((c) => rewards(signals.get(c.signal)!, c));
     return parts.length ? parts : ["Nothing raises its score"];
@@ -443,7 +443,7 @@ async function start() {
       ...groups.flatMap((g) => [el("h3", { className: "group", textContent: g.label }), ...g.signals.map((s) => {
         const m = d.metrics[s.id]!;
         return el("div", { className: "signal" },
-          el("div", { className: "top" }, el("strong", { textContent: title(s) }), el("span", { className: "value", textContent: value(s, m.latest) })),
+          el("div", { className: "top" }, el("strong", { textContent: title(s) }), el("span", { className: "value", textContent: latest(s, m) })),
           el("p", { className: "muted", textContent: [changeText(s, m, s.periods, state.name), scoreLine(s)].filter(Boolean).join(" ") }),
           el("details", { className: "muted" }, el("summary", { textContent: "What this means" }), s.description));
       })]),
@@ -457,10 +457,10 @@ async function start() {
     );
     box.replaceChildren(
       el("div", { className: "head" },
-        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), ...(result ? [el("p", { className: "score" }, el("strong", { textContent: String(outOf100(result.score, query)) }), ` ${capital(scoreName())}, out of 100`)] : []), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}.` }),
+        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), ...(result ? [el("p", { className: "score" }, el("strong", { textContent: String(outOf100(result.score, query)) }), ` ${capital(scoreName())}, out of 100`)] : []), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}.` }), ...(d.highSchool ? [el("p", { className: "muted", textContent: highSchoolText(d.highSchool) })] : []),
           ...(method === "center" && d.id !== center.id ? [el("button", { type: "button", className: "link", textContent: "Center here", onclick: () => { centerOn(d.id); box.querySelector("button")?.focus({ preventScroll: true }); } })] : [])),
         el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
-      el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: value(s, d.metrics[s.id]?.latest) })))),
+      el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: latest(s, d.metrics[s.id]) })))),
       all,
     );
   }
@@ -486,9 +486,9 @@ async function start() {
         const d = r.district;
         const row = el("button", { type: "button", onclick: () => select(d.id) },
           el("span", { className: "num muted", textContent: String(i + 1) }),
-          el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) }),
-            ...(shown ? [] : [el("div", { className: "muted", textContent: `${title(main(r))}: ${value(main(r), d.metrics[main(r).id]?.latest)}` })])),
-          el("span", { className: "num", textContent: shown ? value(shown, d.metrics[shown.id]?.latest) : String(outOf100(r.score, query)) }));
+          el("span", {}, el("strong", { textContent: short(d.name) }), ...badges(d), el("div", { className: "muted", textContent: nearby(d) }), ...highSchool(d),
+            ...(shown ? [] : [el("div", { className: "muted", textContent: `${title(main(r))}: ${latest(main(r), d.metrics[main(r).id])}` })])),
+          el("span", { className: "num", textContent: shown ? latest(shown, d.metrics[shown.id]) : String(outOf100(r.score, query)) }));
         row.setAttribute("aria-current", String(d.id === selected));
         return el("li", {}, row);
       })),
@@ -619,7 +619,7 @@ async function start() {
     };
     const half = (key: "upperHalf" | "anyUpperHalf" | "lowerHalf" | "notAllUpperHalf", label: (names: string) => string, or = false) => {
       const ids = preset.query.filters[key];
-      return ids?.length ? [check(label((or ? listOr : list)(ids.map((id) => signals.get(id)!.label.toLowerCase()))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
+      return ids?.length ? [check(label((or ? listOr : list)(ids.map((id) => lowerFirst(signals.get(id)!.label)))), !!query.filters[key]?.length, (on) => (query.filters[key] = on ? ids : []))] : [];
     };
     const color = el("select", { onchange: () => { colorBy = color.value; render(); } },
       new Option(capital(scoreName()), "score"), ...groups.map((g) => {
@@ -653,7 +653,7 @@ async function start() {
       ...markers().map((m) => check(`"${m.label}" districts only`, !!query.filters.markers?.includes(m.id),
         (on) => (query.filters.markers = [...(query.filters.markers ?? []).filter((id) => id !== m.id), ...(on ? [m.id] : [])]))),
       ...pointLayers.map(({ layer }) => el("div", {},
-        check(`Show ${layer.label.toLowerCase()}`, dotsOn.has(layer.id), (on) => { on ? dotsOn.add(layer.id) : dotsOn.delete(layer.id); }),
+        check(`Show ${lowerFirst(layer.label)}`, dotsOn.has(layer.id), (on) => { on ? dotsOn.add(layer.id) : dotsOn.delete(layer.id); }),
         el("details", { className: "muted indent" }, el("summary", { textContent: "About these dots" }), layer.description))),
       ...(query.weights.some((w) => w.measure === "change") ? [check("Ignore changes within the margin of error", query.ignoreUncertain, (on) => (query.ignoreUncertain = on))] : []),
       el("details", {}, el("summary", { textContent: "Filter by value" }),
@@ -677,7 +677,21 @@ async function start() {
 type Position = [number, number];
 /** A frame far larger than any map view here, for fading what is outside the circle. */
 const WORLD: Position[] = [[-180, 0], [0, 0], [0, 80], [-180, 80], [-180, 0]];
+/** For using a label inside a sentence. "AP" and other initials keep their capitals. */
+const lowerFirst = (s: string) => s.replace(/^[A-Z](?![A-Z])/, (c) => c.toLowerCase());
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Names where older students go, for a district without its own high school. */
+const highSchool = (d: District) => (d.highSchool ? [el("div", { className: "muted", textContent: `High school: ${d.highSchool.kind === "unknown" ? "not confirmed" : short(d.highSchool.name)}` })] : []);
+
+function highSchoolText(h: HighSchool): string {
+  if (h.kind === "unknown") return "We couldn't confirm which high school its students go to, so there's no high school score.";
+  const name = short(h.name);
+  if (h.kind === "regional") return `Older students go to ${name}. The test scores here combine both districts.`;
+  if (h.kind === "several") return `Older students go to ${name}, so there's no single high school score.`;
+  if (h.from === 0) return `Students in every grade are sent to ${name}, so the scores here are from that district.`;
+  return `Students are sent to ${name} from grade ${h.from}, so scores from that grade up are from that district. Some students choose other schools.`;
+}
+
 /** "School District" goes without saying here. */
 const short = (name: string) => name.replace(/ School District$/, "");
 const polygons = (f: GeoJSON.Feature) => (f.geometry.type === "Polygon" ? [f.geometry.coordinates] : (f.geometry as GeoJSON.MultiPolygon).coordinates) as Position[][][];

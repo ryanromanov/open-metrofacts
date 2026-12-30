@@ -4,7 +4,7 @@ import type { SheetOptions } from "./db.ts";
 import type { Home } from "./homes.ts";
 
 export interface PluginContext {
-  state: { fips: string; abbr: string };
+  state: { fips: string; abbr: string; elementary?: boolean };
   /** This plugin's entry under "plugins" in config.json, plus the one under the state's own "plugins". */
   options: Record<string, unknown>;
   /** This plugin's own download folder. */

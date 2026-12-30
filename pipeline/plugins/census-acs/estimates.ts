@@ -3,6 +3,15 @@
 export interface Estimate {
   value: number | null;
   moe: number | null;
+  /** The real value is over this one. */
+  atLeast?: true;
+}
+
+// The Census reports a median above a limit only as the limit plus one. The limit for home values was lower until 2015.
+const LIMITS: Record<string, number[]> = { B25077_001: [1_000_000, 2_000_000], B19013_001: [250_000], B25103_001: [10_000] };
+
+function limited(column: string, e: Estimate): Estimate {
+  return e.value !== null && LIMITS[column]?.includes(e.value - 1) ? { value: e.value - 1, moe: null, atLeast: true } : e;
 }
 
 /** GEOID -> column such as "B19013_001" -> estimate. */
@@ -29,10 +38,10 @@ export function parseTable(json: unknown, columns: string[]): Table {
   };
   const cols = columns.map((c) => [c, at(`${c}E`), at(`${c}M`)] as const);
   const state = at("state");
-  const district = header!.indexOf("school district (unified)");
+  const district = header!.findIndex((h) => h?.startsWith("school district ("));
   return new Map(lines.map((line) => [
     `${line[state]}${district < 0 ? "" : line[district]}`,
-    Object.fromEntries(cols.map(([c, e, m]) => [c, { value: num(line[e]), moe: Number(line[m]) === CONTROLLED ? 0 : num(line[m]) }])),
+    Object.fromEntries(cols.map(([c, e, m]) => [c, limited(c, { value: num(line[e]), moe: Number(line[m]) === CONTROLLED ? 0 : num(line[m]) })])),
   ]));
 }
 
@@ -41,7 +50,13 @@ export function sum(parts: Estimate[]): Estimate {
   return {
     value: parts.reduce((s, p) => s + p.value!, 0),
     moe: parts.some((p) => p.moe === null) ? null : Math.hypot(...parts.map((p) => p.moe!)),
+    ...(parts.some((p) => p.atLeast) && { atLeast: true as const }),
   };
+}
+
+/** A median tax bill, or another estimate where the median is only known to be over the limit. */
+export function knownOr(median: Estimate, other: Estimate): Estimate {
+  return median.value === null || median.atLeast ? other : median;
 }
 
 /** Level monthly payment on a fixed-rate loan, per dollar borrowed. */
@@ -52,7 +67,7 @@ export function paymentPerDollar(yearlyRate: number, years: number): number {
 
 /** Mortgage payment for the full price plus a twelfth of the yearly property tax. */
 export function monthlyCost(price: Estimate, yearlyTax: Estimate, yearlyRate: number, years: number): Estimate {
-  const scale = (e: Estimate, f: number): Estimate => ({ value: e.value === null ? null : e.value * f, moe: e.moe === null ? null : e.moe * f });
+  const scale = (e: Estimate, f: number): Estimate => ({ ...e, value: e.value === null ? null : e.value * f, moe: e.moe === null ? null : e.moe * f });
   return sum([scale(price, paymentPerDollar(yearlyRate, years)), scale(yearlyTax, 1 / 12)]);
 }
 

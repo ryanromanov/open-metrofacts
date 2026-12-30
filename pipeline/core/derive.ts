@@ -1,10 +1,11 @@
 /** Turns observations into comparable metrics. Works the same for every plugin. */
 import { STATE, type Metric, type Observation, type SignalDef } from "../../shared/types.ts";
 
-type Point = Pick<Observation, "value" | "moe">;
+type Point = Pick<Observation, "value" | "moe" | "atLeast">;
 
 export function change(method: "percent" | "points", from: Point | undefined, to: Point | undefined): Point {
-  if (from?.value == null || to?.value == null) return { value: null, moe: null };
+  // A change from or to a value that is only known to be over a limit would be wrong.
+  if (from?.value == null || to?.value == null || from.atLeast || to.atLeast) return { value: null, moe: null };
   const moes = from.moe === null || to.moe === null ? null : ([from.moe, to.moe] as const);
   if (method === "points") {
     return { value: to.value - from.value, moe: moes && Math.hypot(...moes) };
@@ -64,6 +65,7 @@ export function derive(signal: SignalDef, observations: Observation[], districtI
     const moe = d.moe === null || state.moe === null ? null : Math.hypot(d.moe, state.moe);
     return {
       latest: at.get(`${id}|${last}`)?.value ?? null,
+      ...(at.get(`${id}|${last}`)?.atLeast && { atLeast: true }),
       previous: compare ? (at.get(`${id}|${first}`)?.value ?? null) : null,
       change: d.value,
       changeVsState: vsState,

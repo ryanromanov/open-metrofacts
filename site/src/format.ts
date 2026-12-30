@@ -11,6 +11,12 @@ export function value(signal: SignalDef, v: number | null | undefined): string {
   return count.format(v);
 }
 
+/** A district's latest value on a signal, saying so when the source only gives a lower limit. */
+export function latest(signal: SignalDef, m: Metric | undefined): string {
+  // A signal without an average is built from several numbers, so it has no published limit to be over.
+  return `${m?.atLeast ? (signal.average ? "Over " : "At least ") : ""}${value(signal, m?.latest)}`;
+}
+
 const MARKS = { mean: "*", median: "**" };
 /** A signal's name with its mark for mean or median. For headings and menus, not sentences. */
 export const title = (s: SignalDef): string => `${s.label}${s.average ? MARKS[s.average] : ""}`;

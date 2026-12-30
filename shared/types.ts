@@ -82,6 +82,8 @@ export interface Observation {
   value: number | null;
   /** Margin of error at 90% confidence, if the source publishes one. */
   moe: number | null;
+  /** The source only says the value is over this, or it was built from one like that. */
+  atLeast?: boolean;
 }
 
 /** geoId for the statewide benchmark row. */
@@ -90,6 +92,8 @@ export const STATE = "STATE";
 /** What the core derives from observations, per district and signal. */
 export interface Metric {
   latest: number | null;
+  /** The real latest value is over this one. */
+  atLeast?: boolean;
   previous: number | null;
   /** Fraction for "percent" signals, share points for "points" signals. */
   change: number | null;
@@ -104,10 +108,21 @@ export interface Metric {
   changeZ: number | null;
 }
 
+export type HighSchool =
+  /** A regional high school district the town belongs to. */
+  | { kind: "regional"; name: string }
+  /** Another district the town pays to teach its students, starting at this grade. 0 means every grade. */
+  | { kind: "sent"; name: string; from: number }
+  /** Students are split between districts, so no one result fits. */
+  | { kind: "several"; name: string }
+  | { kind: "unknown" };
+
 export interface District {
   id: string;
   name: string;
   county: string;
+  /** Where older students go, for a district without its own high school. */
+  highSchool?: HighSchool;
   /** In the fixed region set in config.json. */
   inRegion: boolean;
   /** The average spot where its people live, which decides how far away it is. */

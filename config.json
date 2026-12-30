@@ -131,6 +131,39 @@
           }
         }
       }
+    },
+    {
+      "fips": "34",
+      "abbr": "NJ",
+      "name": "New Jersey",
+      "note": "Many towns share a regional high school or send older students to a neighboring district. Their test scores combine the town's own schools with that high school.",
+      "elementary": true,
+      "sending": "sending/new-jersey.json",
+      "tigerYear": 2025,
+      "skip": ["3434001"],
+      "cities": [
+        { "id": "camden", "label": "Camden", "lat": 39.9448, "lon": -75.1198 },
+        { "id": "trenton", "label": "Trenton", "lat": 40.2206, "lon": -74.7597 },
+        { "id": "newark", "label": "Newark", "lat": 40.7357, "lon": -74.1724 }
+      ],
+      "plugins": {
+        "census-acs": {
+          "propertyTax": "average",
+          "renumbered": { "3407050": "3499501" }
+        },
+        "census-jobs": {
+          "nearby": ["NJ", "NY", "PA", "DE", "CT"]
+        }
+      },
+      "signals": {
+        "property_tax_bill": {
+          "average": "mean",
+          "description": "What the average homeowner reports paying per year in real estate taxes: school, town and county together. Other states show the middle bill, but the Census only reports that as \"over $10,000\" in almost half of New Jersey. A few very large bills can raise an average. It comes from a survey of current owners, so a new buyer's bill can be higher or lower."
+        },
+        "monthly_cost": {
+          "description": "The mortgage payment on a home of the district's median value, plus a twelfth of its property tax bill: the middle bill where the Census gives one, or the average where it only says \"over $10,000\". It assumes the full price is borrowed for 30 years at 7.15%, the national average in mid-December 2026. Insurance and utilities aren't included. Use it to compare districts, not to set a budget."
+        }
+      }
     }
   ],
   "distances": [10, 20, 30, 40, 50],

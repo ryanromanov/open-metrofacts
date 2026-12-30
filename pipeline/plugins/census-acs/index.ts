@@ -1,12 +1,12 @@
 /**
- * American Community Survey 5-year estimates by unified school district, from the
+ * American Community Survey 5-year estimates by school district, from the
  * Census Data API (needs CENSUS_API_KEY). See docs/data-sources.md.
  */
 import { existsSync } from "node:fs";
 import { STATE, type Observation } from "../../../shared/types.ts";
 import { downloadJson } from "../../core/download.ts";
 import type { PluginContext, SourcePlugin } from "../../core/plugin.ts";
-import { monthlyCost, parseTable, per, ratio, sum, type Estimate, type Table } from "./estimates.ts";
+import { knownOr, monthlyCost, parseTable, per, ratio, sum, type Estimate, type Table } from "./estimates.ts";
 
 const COMPUTE: Record<string, (cell: (column: string) => Estimate) => Estimate> = {
   housing_units: (c) => c("B25001_001"),
@@ -36,6 +36,8 @@ const OWNED = "B25003_002";
 const HOME_VALUE = "B25077_001";
 // Median yearly real estate taxes on owner-occupied homes: school, town and county together.
 const PROPERTY_TAX = "B25103_001";
+// The total those homes paid. The Census reports a median above $10,000 only as "over $10,000", but not a total.
+const TAXES_PAID = "B25090_001";
 
 // Freddie Mac's weekly average for a 30-year fixed loan on 2026-12-17. It shifts every district's cost about equally.
 const MORTGAGE = { rate: 0.0715, years: 30 };
@@ -52,10 +54,28 @@ async function collect({ state, options, rawDir, force }: PluginContext): Promis
     return parseTable(await downloadJson(url, dest, { force, secrets: { key: key ?? "" } }), columns);
   };
 
+  // A district that has since merged and changed its number, by its number in the survey.
+  const renumbered = (options.renumbered ?? {}) as Record<string, string>;
+  /** Unified districts, plus elementary ones in a state that maps them. */
+  const perDistrict = async (year: number, name: string, columns = COLUMNS): Promise<Table> => {
+    const of = (kind: string) => `for=school%20district%20(${kind}):*&in=state:${state.fips}`;
+    const found = await load(year, name, of("unified"), columns);
+    if (!state.elementary) return found;
+    for (const [id, row] of await load(year, `${name}_elementary`, of("elementary"), columns)) found.set(id, row);
+    const high = await load(year, `${name}_secondary`, of("secondary"), columns);
+    for (const [old, id] of Object.entries(renumbered)) {
+      const row = high.get(old);
+      if (!row) throw new Error(`the ${year} survey has no district ${old}`);
+      found.set(id, row);
+    }
+    return found;
+  };
+  const averageTax = options.propertyTax === "average";
+
   const latest = Math.max(...(options.vintages as number[]));
   const out: Observation[] = [];
   for (const year of options.vintages as number[]) {
-    const districts = await load(year, "districts", `for=school%20district%20(unified):*&in=state:${state.fips}`);
+    const districts = await perDistrict(year, "districts");
     const statewide = await load(year, "state", `for=state:${state.fips}`);
     for (const [geo, row] of [...districts, ...statewide]) {
       const geoId = geo === state.fips ? STATE : geo;
@@ -64,30 +84,33 @@ async function collect({ state, options, rawDir, force }: PluginContext): Promis
       }
     }
     const tenure = [
-      ...await load(year, "owners_districts", `for=school%20district%20(unified):*&in=state:${state.fips}`, [OCCUPIED, OWNED]),
+      ...await perDistrict(year, "owners_districts", [OCCUPIED, OWNED]),
       ...await load(year, "owners_state", `for=state:${state.fips}`, [OCCUPIED, OWNED]),
     ];
     for (const [geo, row] of tenure) {
       out.push({ geoId: geo === state.fips ? STATE : geo, signal: "homeownership", period: String(year), ...ratio(row[OWNED]!, row[OCCUPIED]!) });
     }
+    const taxColumns = averageTax ? [PROPERTY_TAX, TAXES_PAID, OWNED] : [PROPERTY_TAX];
     const taxes = [
-      ...await load(year, "taxes_districts", `for=school%20district%20(unified):*&in=state:${state.fips}`, [PROPERTY_TAX]),
-      ...await load(year, "taxes_state", `for=state:${state.fips}`, [PROPERTY_TAX]),
+      ...await perDistrict(year, averageTax ? "taxes_paid_districts" : "taxes_districts", taxColumns),
+      ...await load(year, averageTax ? "taxes_paid_state" : "taxes_state", `for=state:${state.fips}`, taxColumns),
     ];
     for (const [geo, row] of taxes) {
       const geoId = geo === state.fips ? STATE : geo;
-      const tax = row[PROPERTY_TAX]!;
+      const tax = averageTax ? per(row[TAXES_PAID]!, row[OWNED]!) : row[PROPERTY_TAX]!;
       out.push({ geoId, signal: "property_tax_bill", period: String(year), ...tax });
       if (year !== latest) continue;
       const price = (districts.get(geo) ?? statewide.get(geo))?.[HOME_VALUE] ?? { value: null, moe: null };
-      out.push({ geoId, signal: "monthly_cost", period: String(year), ...monthlyCost(price, tax, MORTGAGE.rate, MORTGAGE.years) });
+      // The middle bill suits a middle-priced home best, so the average only stands in where the middle one isn't published.
+      const bill = averageTax ? knownOr(row[PROPERTY_TAX]!, tax) : tax;
+      out.push({ geoId, signal: "monthly_cost", period: String(year), ...monthlyCost(price, bill, MORTGAGE.rate, MORTGAGE.years) });
     }
   }
 
   if (latest < 2021 || latest > 2029) throw new Error("check which decades the B25034 columns cover before using this survey year");
   const built = [BUILT_2020S, BUILT_2010S, ...BUILT_EARLIER];
   const homes = [
-    ...await load(latest, "decades_districts", `for=school%20district%20(unified):*&in=state:${state.fips}`, built),
+    ...await perDistrict(latest, "decades_districts", built),
     ...await load(latest, "decades_state", `for=state:${state.fips}`, built),
   ];
   for (const [geo, row] of homes) {

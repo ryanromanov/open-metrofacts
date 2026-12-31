@@ -110,9 +110,9 @@ export interface Metric {
 
 export type HighSchool =
   /** A regional high school district the town belongs to. */
-  | { kind: "regional"; name: string }
+  | { kind: "regional"; id: string; name: string }
   /** Another district the town pays to teach its students, starting at this grade. 0 means every grade. */
-  | { kind: "sent"; name: string; from: number }
+  | { kind: "sent"; id: string; name: string; from: number }
   /** Students are split between districts, so no one result fits. */
   | { kind: "several"; name: string }
   | { kind: "unknown" };

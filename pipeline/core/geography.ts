@@ -31,9 +31,11 @@ export interface DistrictOptions {
   skip?: string[];
   /** Districts that pay another to teach their older students, by Census ID. */
   sent?: Sending["sent"];
+  /** Elementary districts inside two high school districts, by Census ID, so they aren't paired with either. */
+  split?: string[];
 }
 
-/** Where towns without a high school send their students. Kept by hand in sending/. */
+/** Where towns without a high school send their students, when the boundary files don't settle it. Kept by hand in sending/. */
 export interface Sending {
   sent: Record<string, { name: string; to: string; from: number }>;
   several: Record<string, string>;
@@ -41,7 +43,7 @@ export interface Sending {
 }
 
 export async function loadDistricts(db: DuckDBConnection, opts: DistrictOptions): Promise<DistrictRow[]> {
-  const { year, fips, rawDir, force, elementary = false, skip = [], sent = {} } = opts;
+  const { year, fips, rawDir, force, elementary = false, skip = [], sent = {}, split = [] } = opts;
   const county = `cb_${year}_us_county_20m.zip`;
   const shapes = async (kind: "unsd" | "elsd" | "scsd"): Promise<string> => {
     const file = `tl_${year}_${fips}_${kind}.zip`;
@@ -52,7 +54,8 @@ export async function loadDistricts(db: DuckDBConnection, opts: DistrictOptions)
   const pairs = elementary ? `
         UNION ALL
         SELECT e.GEOID, e.NAME, h.GEOID, h.NAME, NULL, e.geom FROM ${await shapes("elsd")} e
-        LEFT JOIN ${await shapes("scsd")} h ON ST_Intersects(e.geom, h.geom) AND ST_Area(ST_Intersection(e.geom, h.geom)) > 0.9 * ST_Area(e.geom)` : "";
+        LEFT JOIN ${await shapes("scsd")} h ON ST_Intersects(e.geom, h.geom) AND ST_Area(ST_Intersection(e.geom, h.geom)) > 0.9 * ST_Area(e.geom)
+          AND e.GEOID NOT IN (${["", ...split].map(lit).join(", ")})` : "";
   const countyPath = await download(`${TIGER}/GENZ${year}/shp/${county}`, `${rawDir}/${county}`, force);
 
   // Districts can span counties, so each gets the county that covers most of it.
@@ -86,7 +89,7 @@ export async function loadDistricts(db: DuckDBConnection, opts: DistrictOptions)
   const orphan = found.find((d) => !d.county);
   if (orphan) throw new Error(`no county found for ${orphan.name}`);
   if (elementary) {
-    const { n } = (await rows<{ n: number }>(db, `SELECT count(*)::INTEGER AS n FROM ${await shapes("elsd")}`))[0]!;
+    const { n } = (await rows<{ n: number }>(db, `SELECT count(*)::INTEGER AS n FROM ${await shapes("elsd")} WHERE GEOID NOT IN (${["", ...split].map(lit).join(", ")})`))[0]!;
     if (found.filter((d) => d.high_id && d.high_from === null).length !== n) throw new Error("some elementary districts have no high school district around them");
   }
   return found;

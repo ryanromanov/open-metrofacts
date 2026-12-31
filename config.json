@@ -164,6 +164,25 @@
           "description": "The mortgage payment on a home of the district's median value, plus a twelfth of its property tax bill: the middle bill where the Census gives one, or the average where it only says \"over $10,000\". It assumes the full price is borrowed for 30 years at 7.15%, the national average in mid-December 2026. Insurance and utilities aren't included. Use it to compare districts, not to set a budget."
         }
       }
+    },
+    {
+      "fips": "55",
+      "abbr": "WI",
+      "name": "Wisconsin",
+      "note": "Some towns have their own elementary district and share a high school district with their neighbors. Their high school score is that district's.",
+      "elementary": true,
+      "sending": "sending/wisconsin.json",
+      "skip": ["5510710"],
+      "cities": [
+        { "id": "milwaukee", "label": "Milwaukee", "lat": 43.0389, "lon": -87.9065 },
+        { "id": "madison", "label": "Madison", "lat": 43.0731, "lon": -89.4012 },
+        { "id": "green-bay", "label": "Green Bay", "lat": 44.5133, "lon": -88.0133 }
+      ],
+      "plugins": {
+        "census-jobs": {
+          "nearby": ["WI", "IL", "MN", "IA"]
+        }
+      }
     }
   ],
   "distances": [10, 20, 30, 40, 50],

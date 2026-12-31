@@ -91,7 +91,10 @@ await rm(OUT, { recursive: true, force: true });
 await rename(BUILDING, OUT);
 
 function highSchoolOf(p: DistrictRow, sending?: Sending): Pick<District, "highSchool"> {
-  if (p.high_name) return { highSchool: p.high_from === null ? { kind: "regional", name: p.high_name } : { kind: "sent", name: p.high_name, from: p.high_from } };
+  if (p.high_id && p.high_name) {
+    const to = { id: p.high_id, name: p.high_name };
+    return { highSchool: p.high_from === null ? { kind: "regional", ...to } : { kind: "sent", ...to, from: p.high_from } };
+  }
   const several = sending?.several[p.id];
   if (several) return { highSchool: { kind: "several", name: several } };
   return sending?.unknown.includes(p.id) ? { highSchool: { kind: "unknown" } } : {};
@@ -106,7 +109,7 @@ async function buildState(state: StateConfig): Promise<void> {
 
   console.log(`${state.name}: boundaries`);
   const sending = state.sending ? (JSON.parse(await readFile(`${root}${state.sending}`, "utf8")) as Sending) : undefined;
-  const tiger = { year: state.tigerYear ?? config.boundaries.tigerYear, fips: state.fips, rawDir: `${RAW}/tiger`, force: args.force, elementary: state.elementary, skip: state.skip, sent: sending?.sent };
+  const tiger = { year: state.tigerYear ?? config.boundaries.tigerYear, fips: state.fips, rawDir: `${RAW}/tiger`, force: args.force, elementary: state.elementary, skip: state.skip, sent: sending?.sent, split: Object.keys(sending?.several ?? {}) };
   const places = await loadDistricts(db, tiger);
   const ids = places.map((p) => p.id);
   for (const id of [...Object.keys(sending?.several ?? {}), ...(sending?.unknown ?? [])]) {

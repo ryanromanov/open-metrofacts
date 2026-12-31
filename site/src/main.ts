@@ -2,6 +2,7 @@ import { Map as MapView, NavigationControl, setWorkerUrl, type FilterSpecificati
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { circle, milesBetween } from "../../shared/distance.ts";
+import { sharedHighSchools, sharers, shortened } from "../../shared/high-schools.ts";
 import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss, outOf100, pastNotYet, pointsOf100, runQuery, type Result } from "../../shared/query.ts";
 import type { Center, District, HighSchool, Manifest, ManifestSignal, PointLayerDef, Preset, Query, Site } from "../../shared/types.ts";
 import { readAddress, stateFor, writeAddress, type Place } from "./address.ts";
@@ -123,6 +124,9 @@ async function start() {
   let query: Query = fresh(preset);
   let colorBy = "score";
   let selected: string | null = null;
+  /** The district under the pointer, whose shared high school is outlined. */
+  let hovered: string | null = null;
+  const shared = sharedHighSchools(districts);
   let results: Result[] = [];
   let showAll = false;
   /** The numbers shown large for a chosen district: everything the views score or filter by. */
@@ -211,6 +215,7 @@ async function start() {
     map.addLayer({ id: "borders", type: "line", source: "districts", paint: { "line-color": css("muted"), "line-width": 0.7, "line-opacity": 0.6 }, filter: none }, labels);
     map.addLayer({ id: "circle", type: "line", source: "around", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": css("ring"), "line-width": 2 } }, labels);
     map.addLayer({ id: "marked", type: "line", source: "districts", paint: { "line-color": css("mark"), "line-width": 2.4 }, filter: none }, labels);
+    map.addLayer({ id: "shared", type: "line", source: "districts", paint: { "line-color": css("ink"), "line-width": 2, "line-dasharray": [2, 1.5] }, filter: none }, labels);
     map.addLayer({ id: "selected", type: "line", source: "districts", paint: { "line-color": css("ink"), "line-width": 3 }, filter: none }, labels);
     for (const { layer, dots } of pointLayers) {
       map.addSource(`dots-${layer.id}`, { type: "geojson", data: dots });
@@ -258,11 +263,12 @@ async function start() {
     };
     map.on("mousemove", "fill", (e) => {
       const d = byId.get(String(e.features?.[0]?.id));
+      hover(d?.id ?? null);
       if (!d || showDots(e.point, 1)) return;
       describe(d);
       place(e.point);
     });
-    map.on("mouseleave", "fill", () => { tip.hidden = true; map.getCanvas().style.cursor = ""; });
+    map.on("mouseleave", "fill", () => { hover(null); tip.hidden = true; map.getCanvas().style.cursor = ""; });
     map.on("click", "fill", (e) => {
       const d = byId.get(String(e.features?.[0]?.id));
       if (!d || showDots(e.point, 6)) return;
@@ -276,6 +282,25 @@ async function start() {
     });
     map.on("movestart", () => { tip.hidden = true; });
   });
+
+  function hover(id: string | null) {
+    if (id === hovered) return;
+    hovered = id;
+    outlineShared();
+  }
+
+  /** Outlines the districts that share a high school with the one under the pointer, or else the chosen one. */
+  function outlineShared() {
+    const d = byId.get(hovered ?? selected ?? "");
+    map.setFilter("shared", ["in", ["get", "id"], ["literal", d ? sharers(d, shared).map((s) => s.id) : []]]);
+  }
+
+  /** The other districts that use the same high school, for the details. Its own district goes without saying. */
+  function sharedText(d: District): string {
+    const h = d.highSchool && "id" in d.highSchool ? d.highSchool : undefined;
+    const others = sharers(d, shared).filter((s) => s !== d && s.id !== h?.id);
+    return others.length ? `${h ? short(h.name) : "This district"} also teaches older students from ${list(shortened(others.map((s) => short(s.name))))}.` : "";
+  }
 
   function rankText(id: string): string {
     const i = results.findIndex((r) => r.district.id === id);
@@ -392,6 +417,7 @@ async function start() {
         map.setFilter(`dots-${layer.id}`, ["in", ["get", "district"], ["literal", districts.filter((d) => inArea(d, query)).map((d) => d.id)]]);
       }
       map.setFilter("selected", ["==", ["get", "id"], selected ?? ""]);
+      outlineShared();
     }
 
     const signal = signals.get(colorBy);
@@ -457,7 +483,7 @@ async function start() {
     );
     box.replaceChildren(
       el("div", { className: "head" },
-        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), ...(result ? [el("p", { className: "score" }, el("strong", { textContent: String(outOf100(result.score, query)) }), ` ${capital(scoreName())}, out of 100`)] : []), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}.` }), ...(d.highSchool ? [el("p", { className: "muted", textContent: highSchoolText(d.highSchool) })] : []),
+        el("div", {}, el("h2", { textContent: short(d.name) }), ...badges(d), ...(result ? [el("p", { className: "score" }, el("strong", { textContent: String(outOf100(result.score, query)) }), ` ${capital(scoreName())}, out of 100`)] : []), el("p", { className: "muted", textContent: `${where(d)}. ${rankText(d.id)}.` }), ...[[d.highSchool ? highSchoolText(d.highSchool) : "", sharedText(d)].filter(Boolean).join(" ")].filter(Boolean).map((textContent) => el("p", { className: "muted", textContent })),
           ...(method === "center" && d.id !== center.id ? [el("button", { type: "button", className: "link", textContent: "Center here", onclick: () => { centerOn(d.id); box.querySelector("button")?.focus({ preventScroll: true }); } })] : [])),
         el("button", { type: "button", className: "link", textContent: "Close", onclick: () => select(null) })),
       el("dl", { className: "facts" }, ...facts.map((s) => el("div", {}, el("dt", { textContent: title(s) }), el("dd", { textContent: latest(s, d.metrics[s.id]) })))),

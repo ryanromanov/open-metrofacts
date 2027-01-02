@@ -139,6 +139,7 @@ footer > * { max-width: 1100px; margin: 0 auto 10px; }
 .plain { background: var(--surface); }
 .plain article { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
 .plain h1 { margin: 20px 0 12px; font-size: 39px; }
+.plain p + p { margin-top: 10px; }
 .plain h2 { margin-top: 24px; font-size: 20px; }
 .plain li { margin-top: 6px; }
 .plain .muted { margin-top: 6px; }
@@ -160,4 +161,9 @@ footer > * { max-width: 1100px; margin: 0 auto 10px; }
   #legend strong, #legend p { flex-basis: 100%; }
   #detail, #results { margin: 0 8px 12px; padding: 18px 16px; background: var(--land); box-shadow: none; }
   .field select, input[type="number"] { font-size: 16px; }
+}
+
+/* Three links would cover the site's name. This one is in the footer too. */
+@media (max-width: 480px) {
+  #nav .spare { display: none; }
 }

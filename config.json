@@ -1,6 +1,7 @@
 {
   "displayName": "Metrofacts",
   "address": "https://metrofacts.com",
+  "email": "hello@metrofacts.com",
   "sourceCode": "https://github.com/ryanromanov/open-metrofacts",
   "states": [
     {

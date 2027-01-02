@@ -7,7 +7,7 @@ import { areaCutoff, areaValues, halfFilters, inArea, matches, misses, nearMiss,
 import type { Center, District, HighSchool, Manifest, ManifestSignal, PointLayerDef, Preset, Query, Site } from "../../shared/types.ts";
 import { readAddress, stateFor, writeAddress, type Place } from "./address.ts";
 import { el, json } from "./dom.ts";
-import { latest, changeText, counted, day, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
+import { latest, changeText, counted, day, feedback, list, listOr, NOTES, plural, rewards, title, value } from "./format.ts";
 
 // Nothing in this file names a signal: everything comes from manifest.json, so new plugins just appear.
 
@@ -136,15 +136,17 @@ async function start() {
   /** What "the lower half" is measured against, for the area on screen. */
   let area = areaValues(districts, query);
 
+  /** At the top of the page and in the footer. */
+  const feedbackLinks = site.email ? ["Feedback", "Send feedback"].map((textContent) => el("a", { textContent })) : [];
   $("logo").textContent = site.displayName;
   const other = () => (method === "center" ? el("a", { href: "./region.html", textContent: capital(regionLabel) }) : el("a", { href: "./", textContent: "Search around a city" }));
-  $("nav").append(...(home ? [other()] : []), el("a", { href: "./data.html", textContent: "Get the data" }));
+  $("nav").append(...(home ? [other()] : []), el("a", { href: "./data.html", textContent: "Get the data", className: "spare" }), ...feedbackLinks.slice(0, 1));
   $("sources").append(
     el("p", { textContent: NOTES.mean }),
     el("p", { textContent: NOTES.median }),
     el("p", { textContent: `Dollar amounts are in ${manifest.dollarYear} dollars. Updated ${site.built}.` }),
     ...manifest.sources.filter((s) => s.noticeOnMap).map((s) => el("p", { textContent: s.notice })),
-    el("p", {}, el("a", { href: "./data.html", textContent: "Get the data" }), `. ${site.displayName} is open source, under the AGPL. `, el("a", { href: site.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" })),
+    el("p", {}, el("a", { href: "./data.html", textContent: "Get the data" }), `. ${site.displayName} is open source, under the AGPL. `, el("a", { href: site.sourceCode, textContent: "Get the source code" }), ". ", el("a", { href: "./licenses.html", textContent: "Licenses" }), ...feedbackLinks.slice(1).flatMap((a) => [". ", a])),
   );
 
   function placeOf(id: string): Center {
@@ -520,6 +522,7 @@ async function start() {
       })),
       ...(results.length > LIST_LENGTH ? [el("button", { type: "button", className: "link", textContent: showAll ? "Show fewer" : `Show all ${results.length}`, onclick: () => { showAll = !showAll; render(); $("results").querySelector<HTMLElement>(":scope > .link")?.focus(); } })] : []),
     );
+    for (const a of feedbackLinks) a.href = feedback(site.email!, inWords());
     renderAbout();
     renderDetail();
     paint();

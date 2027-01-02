@@ -44,6 +44,8 @@ interface StateConfig {
 
 interface Config {
   displayName: string;
+  /** Where feedback goes. Without one, the pages have no feedback link. */
+  email?: string;
   sourceCode: string;
   states: StateConfig[];
   distances: number[];
@@ -81,6 +83,7 @@ for (const state of config.states) await buildState(state);
 const site: Site = {
   built: new Date().toISOString().slice(0, 10),
   displayName: config.displayName,
+  email: config.email,
   sourceCode: config.sourceCode,
   distances: config.distances,
   miles: config.miles,

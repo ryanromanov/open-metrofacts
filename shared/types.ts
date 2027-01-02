@@ -233,6 +233,8 @@ export interface StateInfo {
 export interface Site {
   built: string;
   displayName: string;
+  /** Where feedback goes, if anywhere. */
+  email?: string;
   /** Where visitors can get this site's source code, which the license requires. */
   sourceCode: string;
   states: StateInfo[];

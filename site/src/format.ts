@@ -39,6 +39,9 @@ const SMALL = ["Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "E
 /** A count that starts a sentence: "Six districts", "12 districts". */
 export const counted = (n: number, thing: string): string => `${SMALL[n] ?? n} ${thing}${n === 1 ? "" : "s"}`;
 
+/** A link that starts an email about what someone was looking at. */
+export const feedback = (email: string, about: string): string => `mailto:${email}?subject=${encodeURIComponent(`Feedback: ${about}`)}`;
+
 export const plural = (n: number, thing: string): string => `${n} ${thing}${n === 1 ? "" : "s"}`;
 
 export const list = (items: string[]): string => new Intl.ListFormat("en-US").format(items);
